@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://www.schemastore.org/enonic-xp-form-fragment-8.0.0.json
+kind: "FormFragment"
+title:
+  text: "Properties for radio buttons"
+  i18n: "mixin.fieldPropsRadio.displayName"
+description:
+  text: "Validation configuration for radio buttons"
+  i18n: "mixin.fieldPropsRadio.description"
+form:
+  - type: "OptionSet"
+    name: "properties"
+    expanded: false
+    label:
+      text: "Properties"
+      i18n: "mixin.fieldPropsSelect.properties"
+    occurrences:
+      min: 1
+      max: 1
+    # Radio buttons are always required, since a choice can't be undone. The option exists to hold the error message.
+    options:
+      - name: "validationRequired"
+        label:
+          text: "Validation: Required"
+          i18n: "mixin.fieldPropsSelect.required"
+        helpText:
+          text: "Radio buttons always need an answer, because the user cannot undo a choice. If not answering should be allowed, add an option such as \"None\"."
+          i18n: "mixin.fieldPropsRadio.requiredHelpText"
+        selected: true
+        items:
+          - type: "TextLine"
+            name: "errorMessage"
+            label:
+              text: "Error message"
+              i18n: "mixin.fieldPropsSelect.errorMessage"
+            occurrences:
+              min: 0
+              max: 1
+    selection:
+      min: 1
+      max: 1
