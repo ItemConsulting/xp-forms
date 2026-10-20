@@ -1,45 +1,26 @@
 import type { PartComponent, Request, Response } from "@enonic-types/core";
 import { assetUrl } from "/lib/enonic/asset";
-import { compareSchemas, type SchemaError } from "/lib/forms/admin-schema-validation";
-import { flatMap, forceArray } from "/lib/forms/arrays";
+import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import { deleteFromStore, loadFromStore, saveToStore } from "/lib/forms/data-store";
-import {
-  getIntegration,
-  getPrepopulationValues,
-  getReferenceJsonSchema,
-  type Integration,
-} from "/lib/forms/extensions";
-import { type FormPageRaw, getName, getValidators } from "/lib/forms/form-utils";
-import { getFieldNameFromConfig, verify as verifyHoneypot } from "/lib/forms/honeypot";
-import { type FormFieldNormalized, getJsonSchema, normalizeFields, resolveValues } from "/lib/forms/json-schema";
+import { getFormType, getPrepopulationValues } from "/lib/forms/extensions";
+import { type FormPageRaw, getName } from "/lib/forms/form-utils";
+import { verify as verifyHoneypot } from "/lib/forms/honeypot";
 import { getLocale } from "/lib/forms/locale";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
-import type { StandardSchemaV1 } from "/lib/forms/standard-schema";
+import { getSpamPreventionConfig, getSpamPreventionType } from "/lib/forms/spam-prevention";
+import { sendFormEvent, validatePages } from "/lib/forms/submission";
 import { FIELD_TURNSTILE_RESPONSE, TURNSTILE_CLIENT_JS, verifyTurnstile } from "/lib/forms/turnstile";
-import type { Errors } from "/lib/forms/types";
 import { assertIsDefined, partPathToId } from "/lib/forms/utils";
-import { createFormSchema } from "/lib/forms/validation";
 import { render } from "/lib/freemarker";
-import { getUser } from "/lib/xp/auth";
-import { send as sendEvent } from "/lib/xp/event";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
 import { process as processFormPage } from "/cms/partials/page-form/page-form";
 import type { HeadingLevel } from "/cms/partials/page-form/page-form.freemarker";
-import type { SpamPreventionConfig } from "/cms/partials/page-utils/page-utils.freemarker";
 import type { FreemarkerParams, SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/cms/processors/redirect";
 
-export type FormEvent<Values extends SubmittedValues> = {
-  siteId: string;
-  formId: string;
-  branch: string | undefined;
-  integration?: Integration;
-  fields: FormFieldNormalized[];
-  values: Values;
-  userKey?: string;
-};
+export type { FormEvent } from "/lib/forms/submission";
 
 type FormViewPart = PartComponent<"no.item.forms:form-view">;
 
@@ -99,7 +80,7 @@ export function renderFormView({
   embedded = false,
 }: RenderFormViewParams): Response {
   const siteConfig = getSiteConfig<XP.SiteConfig>();
-  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
+  const spamPreventionType = getSpamPreventionType(siteConfig);
 
   assertIsDefined(siteConfig);
 
@@ -122,32 +103,21 @@ export function renderFormView({
   const locale = getLocale({ content });
 
   const values: SubmittedValues = {
-    ...getPrepopulationValues(content.data.integrationId),
+    ...getPrepopulationValues(content.data.integrationId, content._id),
     ...loadFromStore(req, content._id),
     ...(req.method === "POST" ? getUncheckedCheckboxes(currentPageRaw) : {}),
     ...valuesFromUser,
   };
 
-  const integration = content.data.integrationId ? getIntegration(content.data.integrationId) : undefined;
+  const formType = getFormType(content.data.integrationId, content._id);
 
   // The last page before the success page (the review page, if there is one) sends the form
   const isSubmitPage = currentPageNumber === totalPages - SUCCESS_PAGE_COUNT;
 
   // When sending, every page is validated again, since the values from earlier pages can have been changed
   const pagesToValidate = isSubmitPage ? pagesRaw : forceArray(currentPageRaw);
-  const validators = flatMap(pagesToValidate, (pageRaw) => forceArray(pageRaw.fields))
-    .map(getValidators)
-    .reduce((acc, fieldValidators) => ({ ...acc, ...fieldValidators }), {});
-  const formSchema = createFormSchema(validators);
-
-  const result: StandardSchemaV1.Result<SubmittedValues> =
-    req.method === "POST"
-      ? formSchema["~standard"].validate(values, { libraryOptions: { locale } })
-      : { value: values };
-  const errors = issuesToErrors(result.issues);
-
-  // Checked before anything is sent or saved, since it throws in live mode. Only shown to editors when not embedded.
-  const adminErrors = getAdminErrors(req, content, locale, integration);
+  const errors = req.method === "POST" ? validatePages(pagesToValidate, values, locale) : {};
+  const hasErrors = Object.keys(errors).length > 0;
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
@@ -169,14 +139,14 @@ export function renderFormView({
     }
   }
   // If the last page is submitted, send the form and redirect to the success page
-  else if (req.method === "POST" && !result.issues && isSubmitPage) {
-    sendFormEvent(req, content, values, integration);
+  else if (req.method === "POST" && !hasErrors && isSubmitPage) {
+    sendFormEvent(req, getSite(), content, values, formType?.integration);
     deleteFromStore(req, content._id);
 
     return redirectToPage(content, totalPages);
   }
   // If form submit, save values and redirect to next page
-  else if (req.method === "POST" && !result.issues) {
+  else if (req.method === "POST" && !hasErrors) {
     saveToStore(req, content._id, values);
 
     return redirectToPage(content, currentPageNumber + 1);
@@ -225,54 +195,11 @@ export function renderFormView({
       pages,
       values,
       frameId: `${partId}-frame`,
-      adminErrors: embedded ? undefined : adminErrors,
     }),
     pageContributions: {
       headEnd: getFormViewHeadEnd(req, siteConfig),
     },
   };
-}
-
-function sendFormEvent(req: Request, content: ContentForm, values: SubmittedValues, integration?: Integration): void {
-  const site = getSite();
-
-  assertIsDefined(site);
-
-  const fields = normalizeFields(content);
-
-  sendEvent<FormEvent<SubmittedValues>>({
-    type: "form.submit",
-    data: {
-      siteId: site._id,
-      formId: content._id,
-      branch: req.branch,
-      userKey: getUser()?.key,
-      integration,
-      fields,
-      values: resolveValues(values, fields),
-    },
-    distributed: false,
-  });
-}
-
-function getAdminErrors(
-  req: Request,
-  content: ContentForm,
-  locale: string,
-  integration?: Integration,
-): SchemaError | undefined {
-  const referenceSchema = content.data.integrationId ? getReferenceJsonSchema(content.data.integrationId) : undefined;
-  const adminErrors =
-    referenceSchema && integration
-      ? compareSchemas(referenceSchema, getJsonSchema(content), locale, integration)
-      : undefined;
-
-  // Form-content with errors in them will probably fail on submission, so it's better to fail early in live mode.
-  if (req.mode === "live" && adminErrors && adminErrors.errors.length > 0) {
-    throw new Error(adminErrors.errors[0]);
-  }
-
-  return adminErrors;
 }
 
 /**
@@ -302,30 +229,6 @@ function redirectToPage(content: ContentForm, pageNumber: number): Response {
   };
 }
 
-/** Groups Standard Schema issues by their first path segment into the `Errors` shape the views consume. */
-export function issuesToErrors(issues: ReadonlyArray<StandardSchemaV1.Issue> = []): Errors {
-  return issues.reduce<Errors>((errors, issue) => {
-    const key = getIssueKey(issue);
-
-    if (key !== undefined) {
-      errors[key] = errors[key] ?? [];
-      errors[key].push(issue.message);
-    }
-
-    return errors;
-  }, {});
-}
-
-function getIssueKey(issue: StandardSchemaV1.Issue): string | undefined {
-  const segment = issue.path?.[0];
-
-  if (segment === undefined) {
-    return undefined;
-  }
-
-  return (typeof segment === "object" ? segment.key : segment).toString();
-}
-
 function isHuman(req: Request, spamPreventionType: string): boolean {
   return spamPreventionType === "honeypot" ? verifyHoneypot(req) : verifyTurnstile(req);
 }
@@ -335,7 +238,7 @@ function isHuman(req: Request, spamPreventionType: string): boolean {
  * picker), since Turbo doesn't add <head> contributions when it updates a frame.
  */
 export function getFormViewHeadEnd(req: Request, siteConfig: XP.SiteConfig): string[] {
-  const spamPreventionType = siteConfig.spamPrevention?._selected ?? "honeypot";
+  const spamPreventionType = getSpamPreventionType(siteConfig);
   const includeStyles = siteConfig.includeStyles ?? true;
 
   return (
@@ -373,23 +276,4 @@ function createModuleScriptTag(path: string): string[] {
 
 export function createScriptTag(path: string, include: boolean, type?: "module"): string[] {
   return include ? [`<script src="${path}"${type ? ` type="${type}"` : ""} async defer></script>`] : [];
-}
-
-function getSpamPreventionConfig(siteConfig: XP.SiteConfig | undefined): SpamPreventionConfig {
-  switch (siteConfig?.spamPrevention?._selected) {
-    case "turnstile": {
-      const turnstileSiteKey = siteConfig.spamPrevention.turnstile.turnstileSiteKey ?? app.config.turnstileSiteKey;
-      assertIsDefined(turnstileSiteKey, "turnstileSiteKey");
-      return {
-        type: "turnstile",
-        turnstileSiteKey,
-      };
-    }
-    // Spam prevention is mandatory. Site configs saved before it became mandatory can have nothing selected.
-    default:
-      return {
-        type: "honeypot",
-        honeypotFiledName: getFieldNameFromConfig(),
-      };
-  }
 }

@@ -35,47 +35,6 @@ export function objectKeys<Obj extends object>(obj: Obj): (keyof Obj)[] {
   return Object.keys(obj) as (keyof Obj)[];
 }
 
-// The flags XP's script engine knows, but for "g", which does not change whether a pattern matches
-const CHECKED_FLAGS = ["i", "m"];
-
-/** The regular expression of a pattern, and its flags that are checked, in a fixed order */
-export type ParsedPattern = {
-  source: string;
-  flags: string;
-};
-
-/**
- * Reads a pattern the way an editor writes it: either between slashes, with flags after it, as in
- * "/^\\d+$/i", or as the bare regular expression.
- *
- * A text that starts with a slash is read as the expression between the first and the last slash. What
- * follows the last slash is read as flags, where the ones that can't be used are ignored. This is lenient
- * on purpose, so that patterns in existing forms keep working, like "/^\\d+$/ " with a space after it.
- *
- * Returns `undefined` if the pattern is not a valid regular expression.
- */
-export function parsePattern(str: string): ParsedPattern | undefined {
-  const text = str.trim();
-  const lastSlash = text.lastIndexOf("/");
-  const hasSlashes = text.charAt(0) === "/" && lastSlash > 1;
-  const source = hasSlashes ? text.substring(1, lastSlash) : text;
-  const writtenFlags = hasSlashes ? text.substring(lastSlash + 1) : "";
-  const flags = CHECKED_FLAGS.filter((flag) => writtenFlags.indexOf(flag) !== -1).join("");
-
-  try {
-    new RegExp(source, flags);
-    return { source, flags };
-  } catch (_e) {
-    return undefined;
-  }
-}
-
-/** The pattern an editor has written as a regular expression, or `undefined` if it isn't a valid one */
-export function stringToRegex(str: string): RegExp | undefined {
-  const pattern = parsePattern(str);
-  return pattern ? new RegExp(pattern.source, pattern.flags) : undefined;
-}
-
 export function getOptionIfPresent<OptionSet extends { _selected: string }, Selected extends OptionSet["_selected"]>(
   optionSet: OptionSet | OptionSet[] | undefined,
   selected: Selected,

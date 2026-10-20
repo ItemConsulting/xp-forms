@@ -1,5 +1,5 @@
 import { forceArray } from "/lib/forms/arrays";
-import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue, processHelpText } from "/lib/forms/form-utils";
+import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue } from "/lib/forms/form-utils";
 import type { Errors } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
@@ -66,6 +66,11 @@ export function process(params: ProcessParams): string {
           })
         : undefined,
   });
+}
+
+// The help text is written in an HtmlArea, so links and macros in it must be processed
+function processHelpText(helpText: string | undefined): string | undefined {
+  return helpText ? processHtml({ value: helpText }) : undefined;
 }
 
 export function getFields(fields: FormPageRaw["fields"], pageId: string, values: SubmittedValues): Field[] {

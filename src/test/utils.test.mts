@@ -6,11 +6,10 @@ import {
   notEmptyOrUndefined,
   notNullOrUndefined,
   objectKeys,
-  parsePattern,
   partPathToId,
-  stringToRegex,
   toEmailAddress,
 } from "/lib/forms/utils";
+import { getSpamPreventionType } from "/lib/forms/spam-prevention";
 
 describe("notNullOrUndefined", () => {
   it("is false for null/undefined, true otherwise", () => {
@@ -32,63 +31,6 @@ describe("notEmptyOrUndefined / isEmptyOrUndefined", () => {
   it("treats a non-empty string as non-empty", () => {
     assert.equal(isEmptyOrUndefined("x"), false);
     assert.equal(notEmptyOrUndefined("x"), true);
-  });
-});
-
-describe("stringToRegex", () => {
-  it("parses a /pattern/flags string into a RegExp", () => {
-    const regex = stringToRegex("/^\\d+$/");
-    assert.ok(regex instanceof RegExp);
-    assert.equal(regex?.test("123"), true);
-    assert.equal(regex?.test("12a"), false);
-  });
-
-  it("keeps the flags", () => {
-    assert.equal(stringToRegex("/abc/i")?.flags, "i");
-  });
-
-  it("reads several flags, and keeps the ones that are checked", () => {
-    assert.equal(stringToRegex("/abc/gim")?.flags, "im");
-    assert.equal(stringToRegex("/abc/mi")?.flags, "im");
-    assert.equal(stringToRegex("/abc/g")?.flags, "");
-  });
-
-  it("reads a string that is not in /.../ form as the bare pattern", () => {
-    const regex = stringToRegex("^\\d+$");
-    assert.equal(regex?.test("123"), true);
-    assert.equal(regex?.test("12a"), false);
-  });
-
-  it("ignores what follows the last slash, but for the flags that are checked", () => {
-    assert.equal(stringToRegex("/abc/x")?.source, "abc");
-    assert.equal(stringToRegex("/abc/ii")?.flags, "i");
-    assert.equal(stringToRegex("/kontakt/oss")?.source, "kontakt");
-  });
-
-  it("ignores whitespace around the pattern", () => {
-    const regex = stringToRegex(" /^\\d{4}$/ ");
-    assert.equal(regex?.test("0150"), true);
-    assert.equal(regex?.test("15"), false);
-  });
-
-  it("returns undefined for an invalid regular expression", () => {
-    assert.equal(stringToRegex("/[a-/"), undefined);
-    assert.equal(stringToRegex("(abc"), undefined);
-  });
-});
-
-describe("parsePattern", () => {
-  it("gives the expression without slashes, and no flags", () => {
-    assert.deepEqual(parsePattern("/^\\d{4}$/"), { source: "^\\d{4}$", flags: "" });
-    assert.deepEqual(parsePattern("^\\d{4}$"), { source: "^\\d{4}$", flags: "" });
-  });
-
-  it("gives the flags that are checked, in a fixed order", () => {
-    assert.deepEqual(parsePattern("/^yes$/mgi"), { source: "^yes$", flags: "im" });
-  });
-
-  it("returns undefined for an invalid regular expression", () => {
-    assert.equal(parsePattern("/[a-/"), undefined);
   });
 });
 
@@ -151,5 +93,20 @@ describe("toEmailAddress", () => {
     for (const value of ["", "kari", "kari@example", "kari @example.com", "a@b.no\nBcc: x@y.no", undefined, null, 5, []]) {
       assert.equal(toEmailAddress(value), undefined);
     }
+  });
+});
+
+describe("getSpamPreventionType", () => {
+  it("is the one chosen in the site's config", () => {
+    assert.equal(getSpamPreventionType({ spamPrevention: { _selected: "turnstile" } } as XP.SiteConfig), "turnstile");
+  });
+
+  it("is honeypot when the site's config has none chosen, since spam prevention is mandatory", () => {
+    assert.equal(getSpamPreventionType({ spamPrevention: { _selected: "honeypot" } } as XP.SiteConfig), "honeypot");
+    assert.equal(getSpamPreventionType({} as XP.SiteConfig), "honeypot");
+  });
+
+  it("is none without a site config", () => {
+    assert.equal(getSpamPreventionType(null), "none");
   });
 });
