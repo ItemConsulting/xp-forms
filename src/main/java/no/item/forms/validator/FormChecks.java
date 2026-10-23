@@ -61,7 +61,7 @@ final class FormChecks {
 
     for (String name : formType.required()) {
       if (!required.contains(name)) {
-        errors.add(onForm("requiredMissing", formType.displayName(), name));
+        errors.add(onForm("requiredMissing", name));
       }
     }
 
@@ -69,7 +69,7 @@ final class FormChecks {
     // editor made the field required or not.
     for (String name : formType.properties().keySet()) {
       if (!formType.required().contains(name) && !fieldsByName.containsKey(name)) {
-        errors.add(onForm("optionalFieldMissing", formType.displayName(), name));
+        errors.add(onForm("optionalFieldMissing", name));
       }
     }
 
@@ -82,7 +82,7 @@ final class FormChecks {
 
       for (String keyword : keywords) {
         if (VALIDATION_TYPES.contains(keyword) && !field.validations().contains(keyword)) {
-          errors.add(onForm(keyword + "Missing", formType.displayName(), name));
+          errors.add(onForm(keyword + "Missing", name));
         }
       }
     });
