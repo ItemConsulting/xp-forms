@@ -2,7 +2,7 @@ const path = require("node:path");
 
 module.exports = (ctx) => {
   return {
-    map: ctx.options.map,
+    map: ctx.options?.map,
     plugins: {
       // Inlines `@import`, so each stylesheet in assets/styles is served as a single file
       "postcss-import": {
