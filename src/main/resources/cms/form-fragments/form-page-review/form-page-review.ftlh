@@ -1,0 +1,93 @@
+[#-- @ftlvariable name="frameId" type="String" --]
+[#-- @ftlvariable name="isPreviewReviewPage" type="Boolean" --]
+[#-- @ftlvariable name="editUrl" type="String" --]
+[#-- @ftlvariable name="backUrl" type="String" --]
+[#-- @ftlvariable name="title" type="String" --]
+[#-- @ftlvariable name="headingLevel" type="Integer" --]
+[#-- @ftlvariable name="sectionHeadingLevel" type="Integer" --]
+[#-- @ftlvariable name="sections" type="java.util.List" --]
+[#-- @ftlvariable name="section.title" type="String" --]
+[#-- @ftlvariable name="section.fields" type="java.util.List" --]
+[#-- @ftlvariable name="field.id" type="String" --]
+[#-- @ftlvariable name="field.label" type="String" --]
+[#-- @ftlvariable name="field.name" type="String" --]
+[#-- @ftlvariable name="field.values" type="java.util.List<String>" --]
+[#-- @ftlvariable name="field.valuesResolved" type="java.util.List<String>" --]
+[#-- @ftlvariable name="submitButtonText" type="String" --]
+[#-- @ftlvariable name="errors" type="java.util.Map" --]
+[#-- @ftlvariable name="pageId" type="String" --]
+[#-- @ftlvariable name="spamPreventionConfig" type="java.util.Map" --]
+
+[#import "../../partials/error-summary/error-summary.ftlh" as ErrorSummary]
+[#import "../../partials/spam-prevention/spam-prevention.ftlh" as SpamPrevention]
+
+[#if isPreviewReviewPage]
+  <div class="form-view--review">
+    <a href="${editUrl}" class="forms--edit-link" data-turbo-frame="_self">
+      ${portal.localize("part.formView.edit")}
+    </a>
+
+    [@listSections /]
+
+    <a href="${editUrl}" class="forms--edit-link" data-turbo-frame="_self">
+      ${portal.localize("part.formView.edit")}
+    </a>
+  </div>
+[#else]
+  <div class="form-view--review">
+    <form method="post" data-turbo-frame="${frameId}">
+      <a href="${backUrl}" rel="prev" class="ds-link" data-turbo-frame="_self">
+        ${portal.localize("part.formView.back")}
+      </a>
+
+      [#-- After the back link and before the title, as on a form page --]
+      [@ErrorSummary.render errors pageId errorLinks!{} /]
+
+      [#-- The size follows the level, so the titles of all pages look the same.
+         "?c" keeps the digit from being written in the numerals of the content language. --]
+      <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
+
+      [@listSections /]
+
+      [#-- Create input-text fields to submit all values of the form, also those of hidden fields --]
+      [#list sections as section]
+        [#list section.fields![] as field]
+          [#list field.values![] as value]
+            <input type="hidden" name="${field.name}" value="${value}">
+          [/#list]
+        [/#list]
+      [/#list]
+
+      [@SpamPrevention.render spamPreventionConfig /]
+
+      <button type="submit" class="ds-button">${submitButtonText!"Send"}</button>
+    </form>
+  </div>
+[/#if]
+
+[#macro listSections]
+  [#list sections as section]
+    [#-- Hidden fields are not answers from the user, so they are not listed.
+         A section without any other fields is left out. --]
+    [#list (section.fields![])?filter(field -> !(field.hidden!false))]
+      <div class="form-view--review-section">
+        <h${sectionHeadingLevel?c}>${section.title!}</h${sectionHeadingLevel?c}>
+
+        <dl>
+          [#items as field]
+            <dt id="${field.id}">${field.label!}</dt>
+
+            [#list field.valuesResolved![] as valueResolved]
+              <dd>
+                [#-- Each line is escaped, since the answers come from the user --]
+                [#list (valueResolved!"")?split("\n") as line]${line}[#sep]<br>[/#sep][/#list]
+              </dd>
+            [#else]
+              <dd><i>${portal.localize("part.formView.notProvided")}</i></dd>
+            [/#list]
+          [/#items]
+        </dl>
+      </div>
+    [/#list]
+  [/#list]
+[/#macro]

@@ -1,10 +1,15 @@
 import type { PartComponent, Request, Response } from "@enonic-types/core";
+import type { FormPageForm } from "/cms/form-fragments";
+import { process as processFormPage } from "/cms/form-fragments/form-page-form/form-page-form";
+import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
+import type { FreemarkerParams, SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
+import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/cms/processors/redirect";
 import { assetUrl } from "/lib/enonic/asset";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import { deleteFromStore, loadFromStore, saveToStore } from "/lib/forms/data-store";
 import { getFormType, getPrepopulationValues } from "/lib/forms/extensions";
-import { type FormPageRaw, getName } from "/lib/forms/form-utils";
+import { getName } from "/lib/forms/form-utils";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
 import { getLocale } from "/lib/forms/locale";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
@@ -15,10 +20,6 @@ import { assertIsDefined, partPathToId } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
-import { process as processFormPage } from "/cms/partials/page-form/page-form";
-import type { HeadingLevel } from "/cms/partials/page-form/page-form.freemarker";
-import type { FreemarkerParams, SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
-import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/cms/processors/redirect";
 
 export type { FormEvent } from "/lib/forms/submission";
 
@@ -155,9 +156,8 @@ export function renderFormView({
   const spamPreventionConfig = getSpamPreventionConfig(siteConfig);
   const pages = embedded
     ? [
-        processFormPage({
+        processFormPage(pagesRaw[0], {
           partId,
-          page: pagesRaw[0],
           locale,
           values,
           errors,
@@ -206,7 +206,7 @@ export function renderFormView({
  * A browser posts nothing for a group of checkboxes where none is checked. The checkboxes of the posted
  * page are therefore emptied first, so that an earlier answer isn't kept when the user unchecks all of them.
  */
-function getUncheckedCheckboxes(page: FormPageRaw | undefined): SubmittedValues {
+function getUncheckedCheckboxes(page: FormPageForm | undefined): SubmittedValues {
   return forceArray(page?.fields).reduce<SubmittedValues>((result, field) => {
     if (field._selected === "checkboxes") {
       result[getName(field.checkboxes)] = [];

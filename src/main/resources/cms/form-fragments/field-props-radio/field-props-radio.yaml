@@ -2,17 +2,17 @@
 kind: "FormFragment"
 title:
   text: "Properties for radio buttons"
-  i18n: "mixin.fieldPropsRadio.displayName"
+  i18n: "form-fragment.field-props-radio.displayName"
 description:
   text: "Validation configuration for radio buttons"
-  i18n: "mixin.fieldPropsRadio.description"
+  i18n: "form-fragment.field-props-radio.description"
 form:
   - type: "OptionSet"
     name: "properties"
     expanded: false
     label:
       text: "Properties"
-      i18n: "mixin.fieldPropsSelect.properties"
+      i18n: "form-fragment.field-props-select.properties"
     occurrences:
       min: 1
       max: 1
@@ -21,17 +21,17 @@ form:
       - name: "validationRequired"
         label:
           text: "Validation: Required"
-          i18n: "mixin.fieldPropsSelect.required"
+          i18n: "form-fragment.field-props-select.required"
         helpText:
           text: "Radio buttons always need an answer, because the user cannot undo a choice. If not answering should be allowed, add an option such as \"None\"."
-          i18n: "mixin.fieldPropsRadio.requiredHelpText"
+          i18n: "form-fragment.field-props-radio.requiredHelpText"
         selected: true
         items:
           - type: "TextLine"
             name: "errorMessage"
             label:
               text: "Error message"
-              i18n: "mixin.fieldPropsSelect.errorMessage"
+              i18n: "form-fragment.field-props-select.errorMessage"
             occurrences:
               min: 0
               max: 1
