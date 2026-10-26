@@ -17,7 +17,7 @@ import { getLocale } from "/lib/forms/locale";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
 import type { StandardSchemaV1 } from "/lib/forms/standard-schema";
 import { FIELD_TURNSTILE_RESPONSE, TURNSTILE_CLIENT_JS, verifyTurnstile } from "/lib/forms/turnstile";
-import type { Errors } from "/lib/forms/types";
+import type { CreatePageUrl, Errors } from "/lib/forms/types";
 import { assertIsDefined, partPathToId } from "/lib/forms/utils";
 import { createFormSchema } from "/lib/forms/validation";
 import { render } from "/lib/freemarker";
@@ -25,6 +25,7 @@ import { getUser } from "/lib/xp/auth";
 import { send as sendEvent } from "/lib/xp/event";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
+import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { FreemarkerParams, SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
 import { HEADER_KEY_REDIRECT } from "/site/processors/redirect";
@@ -51,23 +52,69 @@ type QueryParams = {
 export function all(req: Request<{ params: QueryParams }>): Response {
   const content = getContent<ContentForm>();
   const part = getComponent<FormViewPart>();
-  const siteConfig = getSiteConfig<XP.SiteConfig>();
-  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
 
   assertIsDefined(content);
   assertIsDefined(part);
+
+  return renderFormView({
+    req,
+    content,
+    part,
+    params: req.params,
+    firstPageNumber: part.config.firstPageNumber,
+    // Parts added before the setting existed have no value, and get the default
+    headingLevel: part.config.headingLevel === "1" ? 1 : 2,
+    createPageUrl: (pageNumber) =>
+      pageUrl({
+        path: content._path,
+        params: {
+          page: pageNumber.toString(),
+        },
+      }),
+  });
+}
+
+export type RenderFormViewParams = {
+  req: Request;
+  /** The form to render */
+  content: ContentForm;
+  /** The part that renders the form */
+  part: PartComponent;
+  /** Request params, without params that doesn't belong to the form */
+  params: Partial<QueryParams>;
+  firstPageNumber?: string;
+  /** The heading level of the page titles. Defaults to 2. */
+  headingLevel?: HeadingLevel;
+  /** Validate the form against the integration, and show the errors to editors */
+  showAdminErrors?: boolean;
+  createPageUrl: CreatePageUrl;
+};
+
+export function renderFormView({
+  req,
+  content,
+  part,
+  params,
+  firstPageNumber,
+  headingLevel = 2,
+  showAdminErrors = true,
+  createPageUrl,
+}: RenderFormViewParams): Response {
+  const siteConfig = getSiteConfig<XP.SiteConfig>();
+  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
+
   assertIsDefined(siteConfig);
 
-  const { page, ...valuesFromUser } = req.params;
+  const { page, ...valuesFromUser } = params;
   const pagesRaw = forceArray(content.data.pages);
   const hasReviewPage = content.data.reviewPage?._selected === "showReviewPage";
   const totalPages = pagesRaw.length + (hasReviewPage ? 1 : 0) + SUCCESS_PAGE_COUNT;
-  const firstPageNumber = parseInt(part.config.firstPageNumber ?? "1", 10);
-  const requestedPageNumber = page === undefined ? firstPageNumber : parseInt(page, 10);
+  const firstPageNumberParsed = parseInt(firstPageNumber ?? "1", 10);
+  const requestedPageNumber = page === undefined ? firstPageNumberParsed : parseInt(page, 10);
   // A page parameter that is not a number gives the first page
   const currentPageNumber = Math.max(
     // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
-    isNaN(requestedPageNumber) ? firstPageNumber : requestedPageNumber,
+    isNaN(requestedPageNumber) ? firstPageNumberParsed : requestedPageNumber,
     RETURN_REVIEW_PAGE,
   );
   const currentPageIndex = Math.min(currentPageNumber, totalPages) - 1; // zero indexed
@@ -101,7 +148,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
-    return redirectToPage(content, 1);
+    return redirectTo(createPageUrl(1));
   }
   // The success page only shows a message. The form was sent by the page before it.
   else if (currentPageNumber === totalPages) {
@@ -123,13 +170,13 @@ export function all(req: Request<{ params: QueryParams }>): Response {
     sendFormEvent(req, content, values, integration);
     deleteFromStore(req, content._id);
 
-    return redirectToPage(content, totalPages);
+    return redirectTo(createPageUrl(totalPages));
   }
   // If form submit, save values and redirect to next page
   else if (req.method === "POST" && !result.issues) {
     saveToStore(req, content._id, values);
 
-    return redirectToPage(content, currentPageNumber + 1);
+    return redirectTo(createPageUrl(currentPageNumber + 1));
   }
 
   const pages = getPages({
@@ -139,8 +186,8 @@ export function all(req: Request<{ params: QueryParams }>): Response {
     values,
     errors,
     pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
-    // Parts added before the setting existed have no value, and get the default
-    headingLevel: part.config.headingLevel === "1" ? 1 : 2,
+    headingLevel,
+    createPageUrl,
     spamPreventionConfig: getSpamPreventionConfig(siteConfig),
   });
 
@@ -154,7 +201,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
       pages,
       values,
       frameId: `${partPathToId(part.path)}-frame`,
-      adminErrors: getAdminErrors(req, content, locale, integration),
+      adminErrors: showAdminErrors ? getAdminErrors(req, content, locale, integration) : undefined,
     }),
     pageContributions: {
       headEnd: ([] as string[])
@@ -170,6 +217,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
         .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
         .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
         .concat(createStyleTag("styles/main.min.css", siteConfig.includeStyles ?? true))
+        .concat(createStyleTag("styles/designsystemet.min.css", siteConfig.includeStyles ?? true))
         .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot")),
     },
   };
@@ -230,16 +278,11 @@ function getUncheckedCheckboxes(page: FormPageRaw | undefined): SubmittedValues 
   }, {});
 }
 
-function redirectToPage(content: ContentForm, pageNumber: number): Response {
+function redirectTo(url: string): Response {
   return {
     status: 303,
     headers: {
-      [HEADER_KEY_REDIRECT]: pageUrl({
-        path: content._path,
-        params: {
-          page: pageNumber.toString(),
-        },
-      }),
+      [HEADER_KEY_REDIRECT]: url,
     },
   };
 }
@@ -272,7 +315,7 @@ function isHuman(req: Request, spamPreventionType: string): boolean {
   return spamPreventionType === "honeypot" ? verifyHoneypot(req) : verifyTurnstile(req);
 }
 
-function createStyleTag(path: string, include: boolean): string[] {
+export function createStyleTag(path: string, include: boolean): string[] {
   return include ? [`<link href="${assetUrl({ path })}" rel="stylesheet">`] : [];
 }
 
@@ -280,8 +323,8 @@ function createModuleScriptTag(path: string): string[] {
   return [`<script type="module" src="${path}"></script>`];
 }
 
-function createScriptTag(path: string, include: boolean): string[] {
-  return include ? [`<script src="${path}" async defer></script>`] : [];
+export function createScriptTag(path: string, include: boolean, type?: "module"): string[] {
+  return include ? [`<script src="${path}"${type ? ` type="${type}"` : ""} async defer></script>`] : [];
 }
 
 function getSpamPreventionConfig(siteConfig: XP.SiteConfig | undefined): SpamPreventionConfig {

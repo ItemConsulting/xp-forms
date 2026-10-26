@@ -53,9 +53,13 @@ describe("minLengthValidator", () => {
     assert.deepEqual(run(validator, ["a", "b", "c"]), { value: ["a", "b", "c"] });
   });
 
-  it("fails when shorter (including undefined → length 0)", () => {
+  it("fails when shorter", () => {
     assert.deepEqual(run(validator, "ab"), { issues: [{ message: "too short", path: ["f"] }] });
-    assert.deepEqual(run(validator, undefined), { issues: [{ message: "too short", path: ["f"] }] });
+  });
+
+  it("lets empty values pass (left to requiredValidator)", () => {
+    assert.deepEqual(run(validator, ""), { value: "" });
+    assert.deepEqual(run(validator, undefined), { value: undefined });
   });
 });
 
@@ -106,6 +110,17 @@ describe("patternValidator", () => {
     assert.equal(warn.mock.callCount(), 0);
   });
 
+  it("accepts a pattern without slashes around it", () => {
+    const bare = patternValidator(["f"], { regexString: "^[0-9]{4}$", errorMessage: "bad" });
+    assert.deepEqual(run(bare, "1234"), { value: "1234" });
+    assert.deepEqual(run(bare, "123"), { issues: [{ message: "bad", path: ["f"] }] });
+  });
+
+  it("checks the flags of a pattern", () => {
+    const insensitive = patternValidator(["f"], { regexString: "/^[a-z]+$/gi", errorMessage: "bad" });
+    assert.deepEqual(run(insensitive, "ABC"), { value: "ABC" });
+  });
+
   it("accepts a RegExp instance for regexString", () => {
     const re = patternValidator(["f"], { regexString: /^\d+$/, errorMessage: "bad" });
     assert.deepEqual(run(re, "42"), { value: "42" });
@@ -120,7 +135,11 @@ describe("minItemsValidator", () => {
     assert.deepEqual(run(validator, ["a", "b"]), { value: ["a", "b"] });
     assert.deepEqual(run(validator, ["a"]), { issues: [{ message: "need more", path: ["f"] }] });
     assert.deepEqual(run(validator, "x"), { issues: [{ message: "need more", path: ["f"] }] });
-    assert.deepEqual(run(validator, undefined), { issues: [{ message: "need more", path: ["f"] }] });
+  });
+
+  it("lets empty values pass (left to requiredValidator)", () => {
+    assert.deepEqual(run(validator, undefined), { value: undefined });
+    assert.deepEqual(run(validator, []), { value: [] });
   });
 });
 
@@ -141,12 +160,8 @@ describe("combineValidators", () => {
       minLengthValidator(["f"], { minLength: 3, errorMessage: "min" }),
     ]);
 
-    assert.deepEqual(run(schema, ""), {
-      issues: [
-        { message: "req", path: ["f"] },
-        { message: "min", path: ["f"] },
-      ],
-    });
+    // empty → only required fails, since the other validators leave empty values to it
+    assert.deepEqual(run(schema, ""), { issues: [{ message: "req", path: ["f"] }] });
   });
 
   it("only reports the validators that fail", () => {
@@ -208,15 +223,15 @@ describe("createFormSchema", () => {
   it("composes combined per-field validators (multiple issues for one field)", () => {
     const composed = createFormSchema({
       f: combineValidators([
-        requiredValidator(["f"], { errorMessage: "req" }),
         minLengthValidator(["f"], { minLength: 3, errorMessage: "min" }),
+        patternValidator(["f"], { regexString: "^[0-9]+$", errorMessage: "pattern" }),
       ]),
     });
 
-    assert.deepEqual(runForm(composed, { f: "" }), {
+    assert.deepEqual(runForm(composed, { f: "ab" }), {
       issues: [
-        { message: "req", path: ["f"] },
         { message: "min", path: ["f"] },
+        { message: "pattern", path: ["f"] },
       ],
     });
   });

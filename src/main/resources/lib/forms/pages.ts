@@ -1,7 +1,7 @@
 import type { PartComponent } from "@enonic-types/core";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
-import type { Errors } from "/lib/forms/types";
+import type { CreatePageUrl, Errors } from "/lib/forms/types";
 import { partPathToId } from "/lib/forms/utils";
 import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import { process as processFormPage } from "/site/partials/page-form/page-form";
@@ -22,6 +22,7 @@ type GetPagesParams = {
   errors: Errors;
   pageIndex: number;
   headingLevel: HeadingLevel;
+  createPageUrl: CreatePageUrl;
   spamPreventionConfig: SpamPreventionConfig;
 };
 
@@ -33,6 +34,7 @@ export function getPages({
   errors,
   pageIndex,
   headingLevel,
+  createPageUrl,
   spamPreventionConfig,
 }: GetPagesParams): string[] {
   const partId = partPathToId(part.path);
@@ -49,9 +51,9 @@ export function getPages({
         locale,
         values,
         errors,
-        content,
         pageNumber: index + 1,
         headingLevel,
+        createPageUrl,
         spamPreventionConfig,
       }),
     );
@@ -66,6 +68,7 @@ export function getPages({
             isPreviewReviewPage,
             pageNumber: pageIndex + 1,
             headingLevel,
+            createPageUrl,
             errors,
             spamPreventionConfig,
           }),
@@ -88,6 +91,7 @@ export function getPages({
       isPreviewReviewPage,
       pageNumber: pageIndex + 1,
       headingLevel,
+      createPageUrl,
       errors,
       spamPreventionConfig,
     });
@@ -102,9 +106,9 @@ export function getPages({
         locale,
         values,
         errors,
-        content,
         pageNumber: pageIndex + 1,
         headingLevel,
+        createPageUrl,
         spamPreventionConfig,
       }),
     ];

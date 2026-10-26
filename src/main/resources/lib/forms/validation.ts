@@ -111,8 +111,8 @@ export function requiredValidator(
 
 /**
  * Creates a single-value [Standard Schema](https://standardschema.dev) that fails when the value is
- * shorter than `props.minLength` (by string/array length). On failure it emits one issue at
- * the given `path`.
+ * shorter than `props.minLength` (by string/array length). Empty values pass (left to
+ * {@link requiredValidator}). On failure it emits one issue at the given `path`.
  *
  * @param path the path set on emitted issues, e.g. `[fieldName]`.
  * @param props the `minLength` to enforce, and an optional `errorMessage` overriding the localized
@@ -128,6 +128,12 @@ export function minLengthValidator(
       vendor: "xp-forms",
       validate: (valueRaw, options) => {
         const value = valueRaw as SubmittedValue;
+
+        // "requiredValidator" is responsible for handling missing values, so an optional field can be left empty
+        if (!Array.isArray(value) && isEmptyOrUndefined(value)) {
+          return { value };
+        }
+
         const isValid = (value?.length ?? 0) >= props.minLength;
         return isValid
           ? {
@@ -196,7 +202,8 @@ export function maxLengthValidator(
 /**
  * Creates a single-value [Standard Schema](https://standardschema.dev) that fails when the value does
  * not match `props.regexString`. Empty values pass (left to {@link requiredValidator}) and array
- * values never match. On failure it emits one issue at the given `path`.
+ * values never match. A pattern that is not a regular expression is not checked. On failure it
+ * emits one issue at the given `path`.
  *
  * @param path the path set on emitted issues, e.g. `[fieldName]`.
  * @param props the `regexString` (a string or `RegExp`) to test against, and an optional
@@ -256,7 +263,8 @@ export function patternValidator(
 /**
  * Creates a single-value [Standard Schema](https://standardschema.dev) that fails when the value has
  * fewer than `props.minItems` entries (counted via `forceArray`, for multi-value fields like
- * checkboxes). On failure it emits one issue at the given `path`.
+ * checkboxes). Empty values pass (left to {@link requiredValidator}). On failure it emits one issue
+ * at the given `path`.
  *
  * @param path the path set on emitted issues, e.g. `[fieldName]`.
  * @param props the `minItems` to enforce, and an optional `errorMessage` overriding the localized
@@ -272,7 +280,14 @@ export function minItemsValidator(
       vendor: "xp-forms",
       validate: (valueRaw, options) => {
         const value = valueRaw as SubmittedValue;
-        const isValid = forceArray(value).length >= props.minItems;
+        const items = forceArray(value);
+
+        // "requiredValidator" is responsible for handling missing values, so an optional field can be left empty
+        if (items.length === 0) {
+          return { value };
+        }
+
+        const isValid = items.length >= props.minItems;
         return isValid
           ? { value }
           : {

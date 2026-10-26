@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<part xmlns="urn:enonic:xp:model:1.0">
+  <display-name i18n="part.formPicker.displayName">Form picker</display-name>
+  <description i18n="part.formPicker.description">Lets the user choose which form to fill out</description>
+
+  <form>
+    <input name="label" type="TextLine">
+      <label i18n="part.formPicker.label">Choose form</label>
+      <help-text i18n="part.formPicker.labelHelpText">Text shown above the options. Defaults to "Choose form"</help-text>
+      <occurrences minimum="0" maximum="1"/>
+    </input>
+
+    <item-set name="forms">
+      <label i18n="part.formPicker.forms">Forms</label>
+      <occurrences minimum="1" maximum="0"/>
+      <items>
+        <input name="text" type="TextLine">
+          <label i18n="part.formPicker.forms.text">Text</label>
+          <occurrences minimum="1" maximum="1"/>
+        </input>
+
+        <input name="contentId" type="ContentSelector">
+          <label i18n="part.formPicker.forms.contentId">Form</label>
+          <occurrences minimum="1" maximum="1"/>
+          <config>
+            <allowContentType>form</allowContentType>
+          </config>
+        </input>
+      </items>
+    </item-set>
+  </form>
+</part>

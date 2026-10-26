@@ -1,10 +1,10 @@
 import { forceArray } from "/lib/forms/arrays";
 import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue, processHelpText } from "/lib/forms/form-utils";
-import type { Errors } from "/lib/forms/types";
+import type { CreatePageUrl, Errors } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
-import { type Content, pageUrl, processHtml } from "/lib/xp/portal";
+import { processHtml } from "/lib/xp/portal";
 import type { Field, HeadingLevel, PageForm } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
@@ -21,9 +21,9 @@ export type ProcessParams = {
   page: FormPageRaw;
   values: SubmittedValues;
   errors: Errors;
-  content: Content;
   pageNumber: number;
   headingLevel: HeadingLevel;
+  createPageUrl: CreatePageUrl;
   spamPreventionConfig: SpamPreventionConfig;
 };
 
@@ -49,15 +49,7 @@ export function process(params: ProcessParams): string {
     errors: params.errors,
     fields: getFields(params.page.fields, pageId, params.values),
     spamPreventionConfig: params.spamPreventionConfig,
-    backUrl:
-      params.pageNumber > 1
-        ? pageUrl({
-            path: params.content._path,
-            params: {
-              page: (params.pageNumber - 1).toString(),
-            },
-          })
-        : undefined,
+    backUrl: params.pageNumber > 1 ? params.createPageUrl(params.pageNumber - 1) : undefined,
   });
 }
 
