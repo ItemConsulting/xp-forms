@@ -21,10 +21,6 @@ export const reviewPage: StoryObj<PageReview> = {
     editUrl: "#",
     title: "Check your answers before sending your application",
     frameId: "frame",
-    pageId: "page-1",
-    errors: {},
-    errorLinks: {},
-    spamPreventionConfig: { type: "none" },
     isPreviewReviewPage: false,
     sections: [
       {
@@ -104,6 +100,7 @@ export const reviewPage: StoryObj<PageReview> = {
     submitButtonText: "Accept and send",
     pageId: "page-review",
     errors: {},
+    errorLinks: {},
     spamPreventionConfig: {
       type: "none",
     },
