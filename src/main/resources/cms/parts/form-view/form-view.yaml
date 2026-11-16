@@ -46,3 +46,7 @@ form:
           i18n: "part.formView.headingLevel.h2"
           text: "h2"
     default: "2"
+config:
+  allowOnContentType:
+    - "${app}:form"
+    - "portal:page-template"
