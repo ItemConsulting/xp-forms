@@ -1,3 +1,5 @@
+[#-- @ftlvariable name="title" type="String" --]
+[#-- @ftlvariable name="text" type="String" --]
 [#-- @ftlvariable name="frameId" type="String" --]
 [#-- @ftlvariable name="field" type="java.util.Map" --]
 [#-- @ftlvariable name="submitButtonText" type="String" --]
@@ -6,6 +8,14 @@
 [#import "../../partials/input-radiobuttons/input-radiobuttons.ftlh" as RadioButtons]
 
 <div class="forms forms-picker">
+  <div class="html-area">
+    [#if title?has_content]
+      <h2 class="ds-heading" data-size="md">${title}</h2>
+    [/#if]
+
+    ${text!?no_esc!}
+  </div>
+
   <submit-form-on-change>
     <form method="get" data-turbo-frame="${frameId}">
       [@RadioButtons.render field /]

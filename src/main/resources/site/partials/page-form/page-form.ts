@@ -1,10 +1,10 @@
 import { forceArray } from "/lib/forms/arrays";
 import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue, processHelpText } from "/lib/forms/form-utils";
-import type { CreatePageUrl, Errors } from "/lib/forms/types";
+import type { Errors } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
-import { processHtml } from "/lib/xp/portal";
+import { type Content, pageUrl, processHtml } from "/lib/xp/portal";
 import type { Field, HeadingLevel, PageForm } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
@@ -21,10 +21,15 @@ export type ProcessParams = {
   page: FormPageRaw;
   values: SubmittedValues;
   errors: Errors;
+  content: Content;
   pageNumber: number;
   headingLevel: HeadingLevel;
-  createPageUrl: CreatePageUrl;
   spamPreventionConfig: SpamPreventionConfig;
+  /**
+   * The page is shown inside another part (e.g. the form picker). The page's title and text are hidden,
+   * and submitting it navigates the whole window, so the next page is shown on the form content itself.
+   */
+  embedded?: boolean;
 };
 
 const view = resolve("/site/partials/page-form/page-form.ftlh");
@@ -33,13 +38,15 @@ export function process(params: ProcessParams): string {
   const pageId = `${params.partId}-page-${params.pageNumber}`;
 
   return render<PageForm>(view, {
-    frameId: `${params.partId}-frame`,
+    frameId: params.embedded ? "_top" : `${params.partId}-frame`,
     pageId,
-    title: params.page.title,
+    title: params.embedded ? undefined : params.page.title,
     headingLevel: params.headingLevel,
-    text: processHtml({
-      value: params.page.text ?? "",
-    }),
+    text: params.embedded
+      ? undefined
+      : processHtml({
+          value: params.page.text ?? "",
+        }),
     submitButtonText:
       params.page.submitButtonText ??
       localize({
@@ -49,7 +56,15 @@ export function process(params: ProcessParams): string {
     errors: params.errors,
     fields: getFields(params.page.fields, pageId, params.values),
     spamPreventionConfig: params.spamPreventionConfig,
-    backUrl: params.pageNumber > 1 ? params.createPageUrl(params.pageNumber - 1) : undefined,
+    backUrl:
+      params.pageNumber > 1
+        ? pageUrl({
+            path: params.content._path,
+            params: {
+              page: (params.pageNumber - 1).toString(),
+            },
+          })
+        : undefined,
   });
 }
 

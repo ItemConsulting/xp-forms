@@ -17,7 +17,7 @@ import { getLocale } from "/lib/forms/locale";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
 import type { StandardSchemaV1 } from "/lib/forms/standard-schema";
 import { FIELD_TURNSTILE_RESPONSE, TURNSTILE_CLIENT_JS, verifyTurnstile } from "/lib/forms/turnstile";
-import type { CreatePageUrl, Errors } from "/lib/forms/types";
+import type { Errors } from "/lib/forms/types";
 import { assertIsDefined, partPathToId } from "/lib/forms/utils";
 import { createFormSchema } from "/lib/forms/validation";
 import { render } from "/lib/freemarker";
@@ -25,6 +25,7 @@ import { getUser } from "/lib/xp/auth";
 import { send as sendEvent } from "/lib/xp/event";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
+import { process as processFormPage } from "/site/partials/page-form/page-form";
 import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { FreemarkerParams, SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
@@ -64,13 +65,6 @@ export function all(req: Request<{ params: QueryParams }>): Response {
     firstPageNumber: part.config.firstPageNumber,
     // Parts added before the setting existed have no value, and get the default
     headingLevel: part.config.headingLevel === "1" ? 1 : 2,
-    createPageUrl: (pageNumber) =>
-      pageUrl({
-        path: content._path,
-        params: {
-          page: pageNumber.toString(),
-        },
-      }),
   });
 }
 
@@ -85,9 +79,11 @@ export type RenderFormViewParams = {
   firstPageNumber?: string;
   /** The heading level of the page titles. Defaults to 2. */
   headingLevel?: HeadingLevel;
-  /** Validate the form against the integration, and show the errors to editors */
-  showAdminErrors?: boolean;
-  createPageUrl: CreatePageUrl;
+  /**
+   * The form is shown inside another part (e.g. the form picker). Only the first page is shown (without its
+   * title and text), and the following pages are shown on the form content itself.
+   */
+  embedded?: boolean;
 };
 
 export function renderFormView({
@@ -97,8 +93,7 @@ export function renderFormView({
   params,
   firstPageNumber,
   headingLevel = 2,
-  showAdminErrors = true,
-  createPageUrl,
+  embedded = false,
 }: RenderFormViewParams): Response {
   const siteConfig = getSiteConfig<XP.SiteConfig>();
   const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
@@ -112,11 +107,13 @@ export function renderFormView({
   const firstPageNumberParsed = parseInt(firstPageNumber ?? "1", 10);
   const requestedPageNumber = page === undefined ? firstPageNumberParsed : parseInt(page, 10);
   // A page parameter that is not a number gives the first page
-  const currentPageNumber = Math.max(
-    // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
-    isNaN(requestedPageNumber) ? firstPageNumberParsed : requestedPageNumber,
-    RETURN_REVIEW_PAGE,
-  );
+  const currentPageNumber = embedded
+    ? 1
+    : Math.max(
+        // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
+        isNaN(requestedPageNumber) ? firstPageNumberParsed : requestedPageNumber,
+        RETURN_REVIEW_PAGE,
+      );
   const currentPageIndex = Math.min(currentPageNumber, totalPages) - 1; // zero indexed
   const currentPageRaw = pagesRaw[currentPageIndex];
   const locale = getLocale({ content });
@@ -148,7 +145,7 @@ export function renderFormView({
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
-    return redirectTo(createPageUrl(1));
+    return redirectToPage(content, 1);
   }
   // The success page only shows a message. The form was sent by the page before it.
   else if (currentPageNumber === totalPages) {
@@ -170,26 +167,41 @@ export function renderFormView({
     sendFormEvent(req, content, values, integration);
     deleteFromStore(req, content._id);
 
-    return redirectTo(createPageUrl(totalPages));
+    return redirectToPage(content, totalPages);
   }
   // If form submit, save values and redirect to next page
   else if (req.method === "POST" && !result.issues) {
     saveToStore(req, content._id, values);
 
-    return redirectTo(createPageUrl(currentPageNumber + 1));
+    return redirectToPage(content, currentPageNumber + 1);
   }
 
-  const pages = getPages({
-    locale,
-    part,
-    content,
-    values,
-    errors,
-    pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
-    headingLevel,
-    createPageUrl,
-    spamPreventionConfig: getSpamPreventionConfig(siteConfig),
-  });
+  const spamPreventionConfig = getSpamPreventionConfig(siteConfig);
+  const pages = embedded
+    ? [
+        processFormPage({
+          partId: partPathToId(part.path),
+          page: pagesRaw[0],
+          locale,
+          values,
+          errors,
+          content,
+          pageNumber: 1,
+          headingLevel,
+          spamPreventionConfig,
+          embedded,
+        }),
+      ]
+    : getPages({
+        locale,
+        part,
+        content,
+        values,
+        errors,
+        pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
+        headingLevel,
+        spamPreventionConfig,
+      });
 
   return {
     status: result.issues ? 400 : 200,
@@ -201,7 +213,7 @@ export function renderFormView({
       pages,
       values,
       frameId: `${partPathToId(part.path)}-frame`,
-      adminErrors: showAdminErrors ? getAdminErrors(req, content, locale, integration) : undefined,
+      adminErrors: embedded ? undefined : getAdminErrors(req, content, locale, integration),
     }),
     pageContributions: {
       headEnd: ([] as string[])
@@ -278,11 +290,16 @@ function getUncheckedCheckboxes(page: FormPageRaw | undefined): SubmittedValues 
   }, {});
 }
 
-function redirectTo(url: string): Response {
+function redirectToPage(content: ContentForm, pageNumber: number): Response {
   return {
     status: 303,
     headers: {
-      [HEADER_KEY_REDIRECT]: url,
+      [HEADER_KEY_REDIRECT]: pageUrl({
+        path: content._path,
+        params: {
+          page: pageNumber.toString(),
+        },
+      }),
     },
   };
 }

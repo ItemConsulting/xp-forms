@@ -1,9 +1,10 @@
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import { normalizeFields, resolveValues } from "/lib/forms/json-schema";
-import type { CreatePageUrl, Errors } from "/lib/forms/types";
+import type { Errors } from "/lib/forms/types";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
+import { pageUrl } from "/lib/xp/portal";
 import { getFields } from "/site/partials/page-form/page-form";
 import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import type { PageReview } from "/site/partials/page-review/page-review.freemarker";
@@ -19,7 +20,6 @@ export type ProcessParams = {
   isPreviewReviewPage: boolean;
   pageNumber: number;
   headingLevel: HeadingLevel;
-  createPageUrl: CreatePageUrl;
   spamPreventionConfig: SpamPreventionConfig;
 };
 
@@ -33,7 +33,12 @@ export function process(params: ProcessParams): string {
   // The fields are on the form pages, so the links in the error summary lead to the page that has the field
   const errorLinks = forceArray(params.content.data.pages).reduce<Record<string, string>>((links, page, index) => {
     const formPageNumber = index + 1;
-    const formPageUrl = params.createPageUrl(formPageNumber);
+    const formPageUrl = pageUrl({
+      path: params.content._path,
+      params: {
+        page: formPageNumber.toString(),
+      },
+    });
 
     for (const field of getFields(page.fields, `${params.partId}-page-${formPageNumber}`, params.values)) {
       links[field.name] = `${formPageUrl}#${field.id}`;
@@ -67,8 +72,18 @@ export function process(params: ProcessParams): string {
         };
       }),
     })),
-    backUrl: params.createPageUrl(params.pageNumber - 1),
-    editUrl: params.createPageUrl(1),
+    backUrl: pageUrl({
+      path: params.content._path,
+      params: {
+        page: (params.pageNumber - 1).toString(),
+      },
+    }),
+    editUrl: pageUrl({
+      path: params.content._path,
+      params: {
+        page: "1",
+      },
+    }),
     submitButtonText:
       params.content.data.reviewPage.showReviewPage?.submitButtonText ??
       localize({

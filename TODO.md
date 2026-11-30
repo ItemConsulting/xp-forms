@@ -1,0 +1,2 @@
+ - [ ] On clicking on the first page of a form inside the form-picker, do a navigation to the form content to show page two. If the user clicks the back link on the form, they are taken to page 1 of the form, not the form picker.
+ - [ ] In the preview of the form-picker, only the first page should be shown. Do not show the title and intro of the form.

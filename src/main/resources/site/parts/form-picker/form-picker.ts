@@ -1,4 +1,4 @@
-import type { PartComponent, Request, Response } from "@enonic-types/core";
+import type { Content, PartComponent, Request, Response } from "@enonic-types/core";
 import { assetUrl } from "/lib/enonic/asset";
 import { find, forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
@@ -9,7 +9,7 @@ import { render } from "/lib/freemarker";
 import { sanitize } from "/lib/xp/common";
 import { get as getContentByKey } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
-import { getComponent, getContent, getSiteConfig, pageUrl } from "/lib/xp/portal";
+import { getComponent, getContent, getSiteConfig } from "/lib/xp/portal";
 import type { FreemarkerParams } from "/site/parts/form-picker/form-picker.freemarker";
 import { createScriptTag, createStyleTag, renderFormView } from "/site/parts/form-view/form-view";
 
@@ -19,11 +19,10 @@ const view = resolve("./form-picker.ftlh");
 
 type QueryParams = {
   form: string;
-  page: string;
 };
 
 export function all(req: Request<{ params: QueryParams }>): Response {
-  const content = getContent();
+  const content = getContent<Content<{ intro?: string }>>();
   const part = getComponent<FormPickerPart>();
   const siteConfig = getSiteConfig<XP.SiteConfig>();
 
@@ -54,19 +53,11 @@ export function all(req: Request<{ params: QueryParams }>): Response {
           content: form,
           part,
           params,
-          showAdminErrors: false,
-          createPageUrl: (pageNumber) =>
-            pageUrl({
-              path: content._path,
-              params: {
-                form: selectedFormName,
-                page: pageNumber.toString(),
-              },
-            }),
+          embedded: true,
         })
       : undefined;
 
-  // Pass on redirects from the form view
+  // Pass on redirects from the form view (to the next page, on the form content itself)
   if (formViewResponse?.status === 303) {
     return formViewResponse;
   }
@@ -77,6 +68,8 @@ export function all(req: Request<{ params: QueryParams }>): Response {
       "Cache-Control": "private, no-store",
     },
     body: render<FreemarkerParams>(view, {
+      title: content.displayName,
+      text: content.data.intro,
       frameId: `${partId}-picker-frame`,
       field: {
         type: "radiobuttons",

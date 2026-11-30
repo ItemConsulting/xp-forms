@@ -32,7 +32,7 @@
       <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
     [/#if]
 
-    ${text?no_esc!}
+    ${text!?no_esc!}
   </div>
 
   [#list fields![] as field]
