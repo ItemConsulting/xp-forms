@@ -1,7 +1,7 @@
 import type { PartComponent, Request, Response } from "@enonic-types/core";
 import { assetUrl } from "/lib/enonic/asset";
 import { compareSchemas, type SchemaError } from "/lib/forms/admin-schema-validation";
-import { forceArray } from "/lib/forms/arrays";
+import { flatMap, forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import { deleteFromStore, loadFromStore, saveToStore } from "/lib/forms/data-store";
 import {
@@ -75,7 +75,12 @@ export function all(req: Request<{ params: QueryParams }>): Response {
 
   const integration = content.data.integrationId ? getIntegration(content.data.integrationId) : undefined;
 
-  const validators = forceArray(currentPageRaw?.fields)
+  // The last page before the success page (the review page, if there is one) sends the form
+  const isSubmitPage = currentPageNumber === totalPages - SUCCESS_PAGE_COUNT;
+
+  // When sending, every page is validated again, since the values from earlier pages can have been changed
+  const pagesToValidate = isSubmitPage ? pagesRaw : forceArray(currentPageRaw);
+  const validators = flatMap(pagesToValidate, (pageRaw) => forceArray(pageRaw.fields))
     .map(getValidators)
     .reduce((acc, fieldValidators) => ({ ...acc, ...fieldValidators }), {});
   const formSchema = createFormSchema(validators);
@@ -90,29 +95,9 @@ export function all(req: Request<{ params: QueryParams }>): Response {
   if (currentPageNumber > totalPages) {
     return redirectToPage(content, 1);
   }
-  // If on the success page, send event
+  // The success page only shows a message. The form was sent by the page before it.
   else if (currentPageNumber === totalPages) {
-    const site = getSite();
-
-    assertIsDefined(site);
-
-    const fields = normalizeFields(content);
-
-    sendEvent<FormEvent<SubmittedValues>>({
-      type: "form.submit",
-      data: {
-        siteId: site._id,
-        formId: content._id,
-        branch: req.branch,
-        userKey: getUser()?.key,
-        integration,
-        fields,
-        values: resolveValues(values, fields),
-      },
-      distributed: false,
-    });
-
-    deleteFromStore(req, content._id);
+    // Nothing to do
   }
   // If this is a bot
   else if (req.method === "POST" && !isHuman(req, spamPreventionType)) {
@@ -124,6 +109,13 @@ export function all(req: Request<{ params: QueryParams }>): Response {
         }),
       ];
     }
+  }
+  // If the last page is submitted, send the form and redirect to the success page
+  else if (req.method === "POST" && !result.issues && isSubmitPage) {
+    sendFormEvent(req, content, values, integration);
+    deleteFromStore(req, content._id);
+
+    return redirectToPage(content, totalPages);
   }
   // If form submit, save values and redirect to next page
   else if (req.method === "POST" && !result.issues) {
@@ -170,6 +162,28 @@ export function all(req: Request<{ params: QueryParams }>): Response {
         .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot")),
     },
   };
+}
+
+function sendFormEvent(req: Request, content: ContentForm, values: SubmittedValues, integration?: Integration): void {
+  const site = getSite();
+
+  assertIsDefined(site);
+
+  const fields = normalizeFields(content);
+
+  sendEvent<FormEvent<SubmittedValues>>({
+    type: "form.submit",
+    data: {
+      siteId: site._id,
+      formId: content._id,
+      branch: req.branch,
+      userKey: getUser()?.key,
+      integration,
+      fields,
+      values: resolveValues(values, fields),
+    },
+    distributed: false,
+  });
 }
 
 function getAdminErrors(
