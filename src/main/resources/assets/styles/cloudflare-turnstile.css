@@ -1,0 +1,10 @@
+/* Elements positioned absolutely are not flex items, so they get no row-gap in the form, and take up no space.
+   They are still rendered, so Turnstile can run its check, and the status is still a live region for screen readers.
+   Do not use "display: none" here. Kept apart from main.css, so it is included even if "includeStyles" is off. */
+
+/* The widget is only shown when the visitor has to interact with it (see "appearance" in cloudflare-turnstile.ts) */
+.cf-turnstile:not(.forms-turnstile--interactive),
+/* The status only has text while a submit is held back, waiting for Turnstile */
+.forms-turnstile-status:empty {
+  position: absolute;
+}

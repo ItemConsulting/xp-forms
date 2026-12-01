@@ -203,8 +203,12 @@ export function renderFormView({
         spamPreventionConfig,
       });
 
+  // Any error, also from the spam prevention, must give an error status. Turbo doesn't render a form response with
+  // status 200 (it shows "Form responses must redirect to another location"), so the errors would not be shown.
+  const hasErrors = Object.keys(errors).length > 0;
+
   return {
-    status: result.issues ? 400 : 200,
+    status: hasErrors ? 400 : 200,
     headers: {
       "Cache-Control": "private, no-store",
     },
@@ -224,13 +228,19 @@ export function renderFormView({
           ),
         )
         .concat(
-          createScriptTag(assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }), spamPreventionType === "turnstile"),
+          // As a module, it runs only once, even if Turbo adds the script again when it renders a page
+          createScriptTag(
+            assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }),
+            spamPreventionType === "turnstile",
+            "module",
+          ),
         )
         .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
         .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
         .concat(createStyleTag("styles/main.min.css", siteConfig.includeStyles ?? true))
         .concat(createStyleTag("styles/designsystemet.min.css", siteConfig.includeStyles ?? true))
-        .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot")),
+        .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot"))
+        .concat(createStyleTag("styles/cloudflare-turnstile.min.css", spamPreventionType === "turnstile")),
     },
   };
 }

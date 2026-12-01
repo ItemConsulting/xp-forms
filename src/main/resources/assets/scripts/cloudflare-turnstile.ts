@@ -15,6 +15,8 @@ type PendingSubmit = {
 const FIELD_TURNSTILE_RESPONSE = "cf-turnstile-response";
 const SELECTOR_WIDGET = ".cf-turnstile[data-sitekey]";
 const SELECTOR_STATUS = ".forms-turnstile-status";
+// Set while the widget needs the visitor to interact with it. Otherwise the widget takes up no space.
+const CLASS_INTERACTIVE = "forms-turnstile--interactive";
 const PENDING_TIMEOUT_MS = 10000;
 
 const pendingSubmits = new WeakMap<HTMLFormElement, PendingSubmit>();
@@ -37,12 +39,18 @@ function renderAll(): void {
 
     const widgetId = window.turnstile.render(el, {
       sitekey: el.dataset.sitekey,
+      // Only show the widget if the visitor has to interact with it
+      appearance: "interaction-only",
       callback: () => submitPending(el.closest("form")),
       "error-callback": () => {
         releasePending(el.closest("form"));
         return false;
       },
-      "before-interactive-callback": () => stopTimeout(el.closest("form")),
+      "before-interactive-callback": () => {
+        el.classList.add(CLASS_INTERACTIVE);
+        stopTimeout(el.closest("form"));
+      },
+      "after-interactive-callback": () => el.classList.remove(CLASS_INTERACTIVE),
     });
 
     el.dataset.widgetId = widgetId ?? "";
@@ -89,6 +97,7 @@ function removeAll(): void {
     }
 
     delete el.dataset.widgetId;
+    el.classList.remove(CLASS_INTERACTIVE);
   });
 }
 

@@ -1,5 +1,0 @@
-.forms-picker {
-  display: flex;
-  flex-direction: column;
-  row-gap: var(--ds-size-12);
-}
