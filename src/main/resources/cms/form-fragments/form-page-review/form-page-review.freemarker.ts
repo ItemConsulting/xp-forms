@@ -1,6 +1,6 @@
+import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
-import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 
 export type PageReview = {
   frameId: string;

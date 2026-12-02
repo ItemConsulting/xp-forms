@@ -37,20 +37,21 @@ export type InputRadiobuttons = {
   /**
    * Properties
    */
-  properties: {
-    /**
-     * Selected
-     */
-    _selected: "validationRequired";
+  properties:
+    | {
+        /**
+         * Selected
+         */
+        _selected: "validationRequired";
 
-    /**
-     * Validation: Required
-     */
-    validationRequired: {
-      /**
-       * Error message
-       */
-      errorMessage?: string;
-    };
-  };
+        /**
+         * Validation: Required
+         */
+        validationRequired: {
+          /**
+           * Error message
+           */
+          errorMessage?: string;
+        };
+      };
 };

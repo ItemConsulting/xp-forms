@@ -1,4 +1,5 @@
 import { getFieldSummaries } from "/cms/form-fragments/fields/fields";
+import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
@@ -8,7 +9,6 @@ import { normalizeFields, resolveValues } from "/lib/forms/json-schema";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
 import { pageUrl } from "/lib/xp/portal";
-import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import type { FormPageReview as FormPageReviewRaw } from ".";
 import type { PageReview } from "./form-page-review.freemarker";
 

@@ -179,7 +179,7 @@ describe("getPageJsonSchema", () => {
           },
         },
       ],
-    } as unknown as FormPageRaw;
+    } as unknown as FormPageForm;
     const radioSchema = getPageJsonSchema(page, "no");
 
     assert.deepEqual(radioSchema.required, ["answer"]);
