@@ -39,7 +39,7 @@ Most of the behaviour is already implemented on the `form-picker-part` branch. T
 
 - [x] 5.1 With the part's setting chosen, and with the part on a `form-picker` content and no setting, verify that the right picker, title and text are shown, and that the part is empty on another content type with no setting
 - [x] 5.2 With JavaScript disabled, verify that "Choose" applies each choice with a page load, that a nested picker and then a form's first page appear, and that the URL has `_form`, `_form-1`, …
-  - Checked so far, in the HTML the server sends: each level is a GET form with a visible "Choose" button and hidden inputs for the levels above, and URLs with `_form`/`_form-1` render the same choices. Not yet run in a browser with JavaScript turned off.
+  - Tested by hand in a browser with JavaScript turned off. In the HTML the server sends, each level is a GET form with a visible "Choose" button and hidden inputs for the levels above, and URLs with `_form`/`_form-1` render the same choices.
 - [x] 5.3 On a site that loads Turbo, verify that a choice replaces only the content below it, focus stays on the radio button, the URL is updated, and the back button returns to the previous choice
 - [x] 5.4 Verify the first page of a chosen form:
   - a valid submit navigates the whole window to page 2 on the form's content, and its back link goes to page 1 there;
