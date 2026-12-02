@@ -1,5 +1,38 @@
 # xp-forms
 
+## 0.5.0
+
+### Minor Changes
+
+- 7b5c4df: Send email form submissions with the submitter as reply-to, and require the sender and receiver addresses in the site config
+- 2b81feb: Add the `form-picker-view` part and the `form-picker` content type, which let the user choose which form to fill out. A form picker can lead to other form pickers, which are shown below it until the user has chosen a form. The part shows the `form-picker` chosen in its config, or the `form-picker` content it is placed on
+- 7b5c4df: Add a part setting for the heading level of page titles (h1 or h2, default h2)
+- 347646a: Add support for Cloudflare Turnstile
+- 7b5c4df: Make spam prevention mandatory, with honeypot as the default
+- 347646a: Add separate section under site config for built-in-forms
+- 7b5c4df: Make radio buttons always required, since a choice cannot be undone
+- 7b5c4df: Add an empty first choice to select fields, so no answer is given by default
+- 4d0eda8: Use Standard Schema to declare validators
+- 14b691d: Use CSS class names from Designsystemet instead of own classes
+
+### Patch Changes
+
+- fbb954e: Hold form submit until Cloudflare Turnstile has verified the user, and only verify the token on POST requests
+- 7b5c4df: Make error summary links lead to the field: the first option of checkboxes and radio buttons, and the right form page from the review page
+- 7b5c4df: Escape answers on the review page and the read-only preview
+- 7b5c4df: Process links and macros in the help text of every field type
+- 7b5c4df: Show the first page instead of failing when the `page` parameter is not a number
+- 7b5c4df: Give patterns in the JSON Schema as the bare regular expression, with flags in `regexp`
+- 7b5c4df: Do not warn about a missing optional field when the form has the field as required
+- 7b5c4df: Accept several flags in a pattern, ignore a pattern that is not a valid regular expression instead of failing, and check the shape of the pattern in Content Studio
+- fa0a359: Expose required fields to assistive technology with `aria-required`, and link help text and errors to selects and fieldsets with `aria-describedby`
+- 7b5c4df: Do not list hidden fields on the review page
+- 46556a9: Send the form when the last page (or the review page) is submitted, after spam prevention and validation of every page, instead of when the success page is opened
+- 2b81feb: Show the error message when the Cloudflare Turnstile check fails, instead of Turbo's "Form responses must redirect to another location", and load the Turnstile script as a module, so it doesn't fail when Turbo runs it again
+- 2b81feb: Only show the Cloudflare Turnstile widget when the visitor has to interact with it, and stop the hidden widget and the empty status message from taking up space in the form
+- c838844: Render the Cloudflare Turnstile widget again after Turbo navigation, after form submissions with errors, and when going back to a page from the Turbo cache
+- 7b5c4df: Let the user uncheck every option of a checkboxes field that was answered earlier
+
 ## 0.4.1
 
 ### Patch Changes
