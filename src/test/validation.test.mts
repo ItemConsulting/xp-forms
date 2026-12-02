@@ -53,13 +53,9 @@ describe("minLengthValidator", () => {
     assert.deepEqual(run(validator, ["a", "b", "c"]), { value: ["a", "b", "c"] });
   });
 
-  it("fails when shorter", () => {
+  it("fails when shorter (including undefined → length 0)", () => {
     assert.deepEqual(run(validator, "ab"), { issues: [{ message: "too short", path: ["f"] }] });
-  });
-
-  it("lets empty values pass (left to requiredValidator)", () => {
-    assert.deepEqual(run(validator, ""), { value: "" });
-    assert.deepEqual(run(validator, undefined), { value: undefined });
+    assert.deepEqual(run(validator, undefined), { issues: [{ message: "too short", path: ["f"] }] });
   });
 });
 
@@ -135,11 +131,7 @@ describe("minItemsValidator", () => {
     assert.deepEqual(run(validator, ["a", "b"]), { value: ["a", "b"] });
     assert.deepEqual(run(validator, ["a"]), { issues: [{ message: "need more", path: ["f"] }] });
     assert.deepEqual(run(validator, "x"), { issues: [{ message: "need more", path: ["f"] }] });
-  });
-
-  it("lets empty values pass (left to requiredValidator)", () => {
-    assert.deepEqual(run(validator, undefined), { value: undefined });
-    assert.deepEqual(run(validator, []), { value: [] });
+    assert.deepEqual(run(validator, undefined), { issues: [{ message: "need more", path: ["f"] }] });
   });
 });
 
@@ -160,8 +152,12 @@ describe("combineValidators", () => {
       minLengthValidator(["f"], { minLength: 3, errorMessage: "min" }),
     ]);
 
-    // empty → only required fails, since the other validators leave empty values to it
-    assert.deepEqual(run(schema, ""), { issues: [{ message: "req", path: ["f"] }] });
+    assert.deepEqual(run(schema, ""), {
+      issues: [
+        { message: "req", path: ["f"] },
+        { message: "min", path: ["f"] },
+      ],
+    });
   });
 
   it("only reports the validators that fail", () => {

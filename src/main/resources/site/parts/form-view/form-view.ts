@@ -29,7 +29,7 @@ import { process as processFormPage } from "/site/partials/page-form/page-form";
 import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { FreemarkerParams, SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
-import { HEADER_KEY_REDIRECT } from "/site/processors/redirect";
+import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/site/processors/redirect";
 
 export type FormEvent<Values extends SubmittedValues> = {
   siteId: string;
@@ -79,6 +79,8 @@ export type RenderFormViewParams = {
   firstPageNumber?: string;
   /** The heading level of the page titles. Defaults to 2. */
   headingLevel?: HeadingLevel;
+  /** The id used for the turbo-frame and the fields. Defaults to an id made from the part's path. */
+  partId?: string;
   /**
    * The form is shown inside another part (e.g. the form picker). Only the first page is shown (without its
    * title and text), and the following pages are shown on the form content itself.
@@ -93,6 +95,7 @@ export function renderFormView({
   params,
   firstPageNumber,
   headingLevel = 2,
+  partId = partPathToId(part.path),
   embedded = false,
 }: RenderFormViewParams): Response {
   const siteConfig = getSiteConfig<XP.SiteConfig>();
@@ -143,6 +146,9 @@ export function renderFormView({
       : { value: values };
   const errors = issuesToErrors(result.issues);
 
+  // Checked before anything is sent or saved, since it throws in live mode. Only shown to editors when not embedded.
+  const adminErrors = getAdminErrors(req, content, locale, integration);
+
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
     return redirectToPage(content, 1);
@@ -180,7 +186,7 @@ export function renderFormView({
   const pages = embedded
     ? [
         processFormPage({
-          partId: partPathToId(part.path),
+          partId,
           page: pagesRaw[0],
           locale,
           values,
@@ -205,42 +211,24 @@ export function renderFormView({
 
   // Any error, also from the spam prevention, must give an error status. Turbo doesn't render a form response with
   // status 200 (it shows "Form responses must redirect to another location"), so the errors would not be shown.
-  const hasErrors = Object.keys(errors).length > 0;
+  // XP ignores a part's status, so the response processor sets it from the header.
+  const status = Object.keys(errors).length > 0 ? 400 : 200;
 
   return {
-    status: hasErrors ? 400 : 200,
+    status,
     headers: {
       "Cache-Control": "private, no-store",
+      ...(status >= 400 ? { [HEADER_KEY_STATUS]: String(status) } : {}),
     },
     body: render<FreemarkerParams>(view, {
       errors,
       pages,
       values,
-      frameId: `${partPathToId(part.path)}-frame`,
-      adminErrors: embedded ? undefined : getAdminErrors(req, content, locale, integration),
+      frameId: `${partId}-frame`,
+      adminErrors: embedded ? undefined : adminErrors,
     }),
     pageContributions: {
-      headEnd: ([] as string[])
-        .concat(
-          createScriptTag(
-            `${TURNSTILE_CLIENT_JS}?render=explicit&amp;onload=xpFormsTurnstileOnload`,
-            spamPreventionType === "turnstile",
-          ),
-        )
-        .concat(
-          // As a module, it runs only once, even if Turbo adds the script again when it renders a page
-          createScriptTag(
-            assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }),
-            spamPreventionType === "turnstile",
-            "module",
-          ),
-        )
-        .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
-        .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
-        .concat(createStyleTag("styles/main.min.css", siteConfig.includeStyles ?? true))
-        .concat(createStyleTag("styles/designsystemet.min.css", siteConfig.includeStyles ?? true))
-        .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot"))
-        .concat(createStyleTag("styles/cloudflare-turnstile.min.css", spamPreventionType === "turnstile")),
+      headEnd: getFormViewHeadEnd(req, siteConfig),
     },
   };
 }
@@ -340,6 +328,39 @@ function getIssueKey(issue: StandardSchemaV1.Issue): string | undefined {
 
 function isHuman(req: Request, spamPreventionType: string): boolean {
   return spamPreventionType === "honeypot" ? verifyHoneypot(req) : verifyTurnstile(req);
+}
+
+/**
+ * The scripts and styles the form view needs. Also used by parts that show a form view inside them (e.g. the form
+ * picker), since Turbo doesn't add <head> contributions when it updates a frame.
+ */
+export function getFormViewHeadEnd(req: Request, siteConfig: XP.SiteConfig): string[] {
+  const spamPreventionType = siteConfig.spamPrevention?._selected ?? "honeypot";
+  const includeStyles = siteConfig.includeStyles ?? true;
+
+  return (
+    ([] as string[])
+      .concat(
+        createScriptTag(
+          `${TURNSTILE_CLIENT_JS}?render=explicit&amp;onload=xpFormsTurnstileOnload`,
+          spamPreventionType === "turnstile",
+        ),
+      )
+      .concat(
+        // As a module, it runs only once, even if Turbo adds the script again when it renders a page
+        createScriptTag(
+          assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }),
+          spamPreventionType === "turnstile",
+          "module",
+        ),
+      )
+      // Moves focus to the error summary when it is shown
+      .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
+      .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
+      .concat(createStyleTag("styles/main.min.css", includeStyles))
+      .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot"))
+      .concat(createStyleTag("styles/cloudflare-turnstile.min.css", spamPreventionType === "turnstile"))
+  );
 }
 
 export function createStyleTag(path: string, include: boolean): string[] {

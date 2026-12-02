@@ -22,7 +22,7 @@ export const formPickerView: StoryObj<FreemarkerParams> = {
       field: {
         type: "radiobuttons",
         id: "form-picker-view-form",
-        name: "form",
+        name: "_form",
         required: true,
         options: [
           {
@@ -50,7 +50,7 @@ export const nestedFormPickerView: StoryObj<FreemarkerParams> = {
         type: "radiobuttons",
         id: "form-picker-view-form",
         label: "Hva gjelder det?",
-        name: "form",
+        name: "_form",
         required: true,
         options: [
           {
@@ -66,11 +66,11 @@ export const nestedFormPickerView: StoryObj<FreemarkerParams> = {
       },
       next: {
         frameId: "form-picker-view-frame-1",
-        hiddenValues: [{ name: "form", value: "parkering" }],
+        hiddenValues: [{ name: "_form", value: "parkering" }],
         field: {
           type: "radiobuttons",
           id: "form-picker-view-form-1",
-          name: "form-1",
+          name: "_form-1",
           required: true,
           options: [
             {

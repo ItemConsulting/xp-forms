@@ -15,7 +15,7 @@ type PendingSubmit = {
 const FIELD_TURNSTILE_RESPONSE = "cf-turnstile-response";
 const SELECTOR_WIDGET = ".cf-turnstile[data-sitekey]";
 const SELECTOR_STATUS = ".forms-turnstile-status";
-// Set while the widget needs the visitor to interact with it. Otherwise the widget takes up no space.
+// Set once the widget needs the visitor to interact with it, and kept while it is shown. Until then it takes up no space.
 const CLASS_INTERACTIVE = "forms-turnstile--interactive";
 const PENDING_TIMEOUT_MS = 10000;
 
@@ -46,11 +46,12 @@ function renderAll(): void {
         releasePending(el.closest("form"));
         return false;
       },
+      // The class is kept after the challenge: the widget is still visible (it shows "Success!"), and without it
+      // the widget would be positioned absolutely, on top of the start of the form
       "before-interactive-callback": () => {
         el.classList.add(CLASS_INTERACTIVE);
         stopTimeout(el.closest("form"));
       },
-      "after-interactive-callback": () => el.classList.remove(CLASS_INTERACTIVE),
     });
 
     el.dataset.widgetId = widgetId ?? "";

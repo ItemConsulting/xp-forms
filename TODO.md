@@ -1,4 +1,0 @@
- - [X] On clicking on the first page of a form inside the form-picker, do a navigation to the form content to show page two. If the user clicks the back link on the form, they are taken to page 1 of the form, not the form picker.
- - [X] In the preview of the form-picker, only the first page should be shown. Do not show the title and intro of the form.
- - [ ] Add content-type "form-picker". It should have a field for `title` and `text`. Extract all fields from /home/tomaj/code/item/xp-forms/src/main/resources/site/parts/form-picker-view/form-picker-view.xml to a mixin. Use that mixin in the new content-type too.
- - [ ] The field `contentId` should also allow the editor to select the new content-type "form-picker". If this is done, new form pickers should be displayed below until the user hits leaf nodes with actual forms.
