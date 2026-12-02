@@ -219,8 +219,18 @@ export function patternValidator(
         }
 
         const regex = typeof props.regexString === "string" ? stringToRegex(props.regexString) : props.regexString;
-        const isValid =
-          notNullOrUndefined(value) && notNullOrUndefined(regex) && !Array.isArray(value) && regex.test(value);
+
+        // A pattern that is not a valid regular expression is left out, so that it doesn't block every answer.
+        // It is logged, since the editor is otherwise not told that the rule has no effect.
+        if (regex === undefined) {
+          log.warning(
+            `The pattern "${props.regexString}" of the form field "${path.join(".")}" is not a regular expression that XP can use. The rule is ignored.`,
+          );
+
+          return { value };
+        }
+
+        const isValid = notNullOrUndefined(value) && !Array.isArray(value) && regex.test(value);
 
         return isValid
           ? { value }

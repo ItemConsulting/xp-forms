@@ -1,6 +1,7 @@
 import { flatMap, forceArray } from "/lib/forms/arrays";
 import { type FormFieldRaw, getName, hasSelectedValue, type Properties } from "/lib/forms/form-utils";
 import { type Content, serviceUrl } from "/lib/xp/portal";
+import { parsePattern } from "/lib/forms/utils";
 import type { Form } from "/site/content-types";
 import type { SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
 
@@ -18,7 +19,16 @@ type SchemaPropertyString = {
   description?: string;
   minLength?: number;
   maxLength?: number;
+  /** The regular expression of a pattern without flags */
   pattern?: string;
+  /**
+   * JSON Schema has no flags for a pattern. A pattern with the flags "i" or "m" is given here instead,
+   * the way the "regexp" keyword of ajv-keywords reads it.
+   */
+  regexp?: {
+    pattern: string;
+    flags: string;
+  };
 };
 
 type SchemaPropertyArray = {
@@ -137,8 +147,16 @@ function getProperty(field: FormFieldNormalized): Record<string, SchemaProperty>
         strProperty.maxLength = field.properties.validationMaxLength.maxLength;
       }
 
-      if (field.properties.validationPattern?.regexString) {
-        strProperty.pattern = field.properties.validationPattern.regexString;
+      // A pattern that is not a regular expression is left out
+      const pattern =
+        hasSelectedValue(field.properties, "validationPattern") && field.properties.validationPattern?.regexString
+          ? parsePattern(field.properties.validationPattern.regexString)
+          : undefined;
+
+      if (pattern?.flags) {
+        strProperty.regexp = { pattern: pattern.source, flags: pattern.flags };
+      } else if (pattern) {
+        strProperty.pattern = pattern.source;
       }
 
       return {
@@ -156,7 +174,12 @@ function getProperty(field: FormFieldNormalized): Record<string, SchemaProperty>
 }
 
 function getRequired(field: FormFieldNormalized): string[] {
-  return field.type !== "hidden" && hasSelectedValue(field.properties, "validationRequired") ? [field.name] : [];
+  // Radio buttons are always required, since the user can't undo a choice
+  const isRequired =
+    field.type === "radiobuttons" ||
+    (field.type !== "hidden" && hasSelectedValue(field.properties, "validationRequired"));
+
+  return isRequired ? [field.name] : [];
 }
 
 export function normalizeFields(content: Content<Form>): FormFieldNormalized[] {

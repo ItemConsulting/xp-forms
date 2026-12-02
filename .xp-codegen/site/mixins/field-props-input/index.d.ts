@@ -26,7 +26,7 @@ export type FieldPropsInput = {
       /**
        * Keyboard on mobile
        */
-      inputmode?: "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+      inputmode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
     };
     
     /**

@@ -3,6 +3,8 @@
 [#-- @ftlvariable name="editUrl" type="String" --]
 [#-- @ftlvariable name="backUrl" type="String" --]
 [#-- @ftlvariable name="title" type="String" --]
+[#-- @ftlvariable name="headingLevel" type="Integer" --]
+[#-- @ftlvariable name="sectionHeadingLevel" type="Integer" --]
 [#-- @ftlvariable name="sections" type="java.util.List" --]
 [#-- @ftlvariable name="section.title" type="String" --]
 [#-- @ftlvariable name="section.fields" type="java.util.List" --]
@@ -31,18 +33,21 @@
   </div>
 [#else]
   <div class="form-view--review">
-    [@PageUtils.errorSummary errors pageId /]
-
     <form method="post" data-turbo-frame="${frameId}">
       <a href="${backUrl}" rel="prev" class="ds-link" data-turbo-frame="_self">
         ${portal.localize("part.formView.back")}
       </a>
 
-      <h1 class="ds-heading" data-size="xl">${title}</h1>
+      [#-- After the back link and before the title, as on a form page --]
+      [@PageUtils.errorSummary errors pageId errorLinks!{} /]
+
+      [#-- The size follows the level, so the titles of all pages look the same.
+         "?c" keeps the digit from being written in the numerals of the content language. --]
+      <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
 
       [@listSections /]
 
-      [#-- Create input-text fields to submit all values of the form --]
+      [#-- Create input-text fields to submit all values of the form, also those of hidden fields --]
       [#list sections as section]
         [#list section.fields![] as field]
           [#list field.values![] as value]
@@ -60,24 +65,27 @@
 
 [#macro listSections]
   [#list sections as section]
-    <div class="form-view--review-section">
-      <h2>${section.title!}</h2>
+    [#-- Hidden fields are not answers from the user, so they are not listed.
+         A section without any other fields is left out. --]
+    [#list (section.fields![])?filter(field -> !(field.hidden!false))]
+      <div class="form-view--review-section">
+        <h${sectionHeadingLevel?c}>${section.title!}</h${sectionHeadingLevel?c}>
 
-      [#list section.fields![]]
         <dl>
           [#items as field]
             <dt>${field.label!}</dt>
 
             [#list field.valuesResolved![] as valueResolved]
               <dd>
-                ${(valueResolved!)?replace("\n", "<br>")?no_esc}
+                [#-- Each line is escaped, since the answers come from the user --]
+                [#list (valueResolved!"")?split("\n") as line]${line}[#sep]<br>[/#sep][/#list]
               </dd>
             [#else]
               <dd><i>${portal.localize("part.formView.notProvided")}</i></dd>
             [/#list]
           [/#items]
         </dl>
-      [/#list]
-    </div>
+      </div>
+    [/#list]
   [/#list]
 [/#macro]

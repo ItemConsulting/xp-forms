@@ -79,7 +79,7 @@ export type Form = {
                 /**
                  * Keyboard on mobile
                  */
-                inputmode?: "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+                inputmode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
               };
               
               /**
@@ -215,7 +215,7 @@ export type Form = {
                 /**
                  * Keyboard on mobile
                  */
-                inputmode?: "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+                inputmode?: "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
               };
               
               /**
@@ -333,22 +333,23 @@ export type Form = {
             /**
              * Properties
              */
-            properties: {
-              /**
-               * Selected
-               */
-              _selected: Array<"validationRequired">;
-              
-              /**
-               * Validation: Required
-               */
-              validationRequired: {
-                /**
-                 * Error message
-                 */
-                errorMessage?: string;
-              };
-            };
+            properties:
+              | {
+                  /**
+                   * Selected
+                   */
+                  _selected: "validationRequired";
+
+                  /**
+                   * Validation: Required
+                   */
+                  validationRequired: {
+                    /**
+                     * Error message
+                     */
+                    errorMessage?: string;
+                  };
+                };
           };
         }
       | {

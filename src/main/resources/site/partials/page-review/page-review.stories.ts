@@ -15,12 +15,15 @@ export default meta;
 
 export const reviewPage: StoryObj<PageReview> = {
   args: {
+    headingLevel: 2,
+    sectionHeadingLevel: 3,
     backUrl: "#",
     editUrl: "#",
     title: "Check your answers before sending your application",
     frameId: "frame",
     pageId: "page-1",
     errors: {},
+    errorLinks: {},
     spamPreventionConfig: { type: "none" },
     isPreviewReviewPage: false,
     sections: [

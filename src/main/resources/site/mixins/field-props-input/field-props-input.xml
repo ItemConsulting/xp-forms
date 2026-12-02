@@ -12,11 +12,11 @@
       <options minimum="0" maximum="0">
         <option name="placeholder">
           <label i18n="mixin.fieldPropsInput.placeholder">Placeholder</label>
-          <help-text i18n="mixin.fieldPropsInput.placeholderHelpText">Placeholder text in input field</help-text>
+          <help-text i18n="mixin.fieldPropsInput.placeholderHelpText">Text shown inside the input field until the user types. We recommend that you avoid placeholders, because they can make it unclear to the user whether the field is filled in or not. Use the help text instead.</help-text>
           <items>
             <input name="placeholder" type="TextLine">
               <label i18n="mixin.fieldPropsInput.placeholderText">Placeholder text</label>
-              <help-text i18n="mixin.fieldPropsInput.placeholderHelpText">Placeholder text in input field</help-text>
+              <help-text i18n="mixin.fieldPropsInput.placeholderHelpText">Text shown inside the input field until the user types. We recommend that you avoid placeholders, because they can make it unclear to the user whether the field is filled in or not. Use the help text instead.</help-text>
               <occurrences minimum="1" maximum="1"/>
             </input>
           </items>
@@ -31,6 +31,7 @@
               <help-text i18n="mixin.fieldPropsInput.inputModeHelpText">Select keyboard to show on mobile</help-text>
               <occurrences minimum="0" maximum="1"/>
               <config>
+                <option value="none" i18n="mixin.fieldPropsInput.inputModeNone">None (no virtual keyboard)</option>
                 <option value="text" i18n="mixin.fieldPropsInput.inputModeText">Text</option>
                 <option value="decimal" i18n="mixin.fieldPropsInput.inputModeDecimal">Decimal</option>
                 <option value="numeric" i18n="mixin.fieldPropsInput.inputModeNumeric">Numeric</option>
@@ -135,7 +136,12 @@
           <items>
             <input name="regexString" type="TextLine">
               <label i18n="mixin.fieldPropsInput.regexString">Regex String</label>
+              <help-text i18n="mixin.fieldPropsInput.regexStringHelpText">Write the expression between slashes, optionally followed by flags (g, i, m). Example: /^\d{4}$/</help-text>
               <occurrences minimum="1" maximum="1"/>
+              <config>
+                <!-- /expression/ followed by any of the flags g, i and m, each at most once -->
+                <regexp>^/.+/(?!.*(.).*\1)[gim]*$</regexp>
+              </config>
             </input>
 
             <input name="errorMessage" type="TextLine">

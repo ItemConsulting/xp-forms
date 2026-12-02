@@ -2,10 +2,11 @@ import type { InputType } from "storybook/internal/types";
 
 export const controlInputMode: InputType = {
   name: "Input mode",
-  options: ["text", "decimal", "numeric", "tel", "search", "email", "url"],
+  options: ["none", "text", "decimal", "numeric", "tel", "search", "email", "url"],
   control: {
     type: "inline-radio",
     labels: {
+      none: "None",
       text: "Text",
       decimal: "Decimal",
       numeric: "Numeric",

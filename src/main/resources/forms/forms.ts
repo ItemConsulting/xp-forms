@@ -3,7 +3,7 @@ import { find, forceArray } from "/lib/forms/arrays";
 import { findRepoThatContainsContentWithId, runAsAdmin } from "/lib/forms/contexts";
 import type { FormExtensions } from "/lib/forms/extensions";
 import { getLocaleFromRequest } from "/lib/forms/locale";
-import { assertIsDefined, notNullOrUndefined } from "/lib/forms/utils";
+import { assertIsDefined, notNullOrUndefined, toEmailAddress } from "/lib/forms/utils";
 import { getUser } from "/lib/xp/auth";
 import { getSiteConfig } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
@@ -108,10 +108,20 @@ export function handleEmailForm(data: EmailFormData): void {
     .map((field) => `${field.description ?? field.name}: ${forceArray(data.values[field.name]).join(", ")}`)
     .join("\n\n");
 
-  sendEmail({
+  const email = {
     subject: data.values.subject,
     from: formSubmissionSenderEmail,
     to: formSubmissionReceiverEmail,
     body,
-  });
+  };
+
+  // Lets the receiver answer the person who submitted the form by replying to the email
+  const replyTo = toEmailAddress(data.values.email);
+  const isSent = sendEmail({ ...email, replyTo });
+
+  // The submission must not be lost because the mail service refuses the address of the submitter
+  if (!isSent && replyTo) {
+    log.warning(`Could not send form submission with reply-to "${replyTo}". Sending it without reply-to.`);
+    sendEmail(email);
+  }
 }

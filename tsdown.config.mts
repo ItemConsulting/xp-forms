@@ -115,6 +115,8 @@ const assets = {
   outDir: DST_ASSETS,
   format: "esm" as const,
   platform: "browser" as const,
+  // Packages in "dependencies" are left as imports by default, but a browser can't resolve them
+  deps: { alwaysBundle: [/^@digdir\//] },
   clean: false, // outDir also holds stylesheets built by postcss
   dts: false,
   minify: !isDev,

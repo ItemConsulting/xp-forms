@@ -14,7 +14,7 @@
       <help-text i18n="site.spamPrevention.helpText">Choose which spam prevention mechanism you want to use</help-text>
       <occurrences minimum="1" maximum="1"/>
 
-      <options minimum="0" maximum="1">
+      <options minimum="1" maximum="1">
         <option name="turnstile">
           <label i18n="site.spamPrevention.turnstile">Cloudflare turnstile</label>
           <help-text i18n="site.spamPrevention.turnstileHelpText">Invisible captcha solution from Cloudflare</help-text>
@@ -27,6 +27,7 @@
           <label i18n="site.spamPrevention.honeypot">Honeypot</label>
           <help-text i18n="site.spamPrevention.honeypotHelpText">Hidden field in form that will catch the simpler bots
           </help-text>
+          <default>true</default>
           <items>
             <input name="honeypotFieldName" type="TextLine">
               <label i18n="site.spamPrevention.honeypot.honeypotFieldName">Honeypot field id</label>
@@ -56,7 +57,7 @@
               <help-text i18n="site.formTypes.email.formSubmissionSenderEmailHelpText">
                 The "from" address used when sending form submission emails
               </help-text>
-              <occurrences minimum="0" maximum="1"/>
+              <occurrences minimum="1" maximum="1"/>
               <config>
                 <regexp>^\S+@\S+\.\S+$</regexp>
               </config>
@@ -67,7 +68,7 @@
               <help-text i18n="site.formTypes.email.formSubmissionReceiverEmailHelpText">
                 When the form type "E-mail" is selected, the result should be sent to this email
               </help-text>
-              <occurrences minimum="0" maximum="1"/>
+              <occurrences minimum="1" maximum="1"/>
               <config>
                 <regexp>^\S+@\S+\.\S+$</regexp>
               </config>

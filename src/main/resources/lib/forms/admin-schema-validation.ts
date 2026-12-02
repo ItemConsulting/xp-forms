@@ -31,13 +31,16 @@ export function compareSchemas(
     });
   });
 
-  const missingFields = difference(getOptionalKeys(referenceSchema), getOptionalKeys(contentSchema)).map((key) => {
-    return localize({
-      key: "adminValidation.optionalFieldMissing",
-      values: [integration.displayName, key],
-      locale,
-    });
-  });
+  // A field in the form satisfies an optional property whether the editor made the field required or not
+  const missingFields = difference(getOptionalKeys(referenceSchema), Object.keys(contentSchema.properties)).map(
+    (key) => {
+      return localize({
+        key: "adminValidation.optionalFieldMissing",
+        values: [integration.displayName, key],
+        locale,
+      });
+    },
+  );
 
   const missingValidations = getValidation(referenceSchema, contentSchema).map(([key, validationType]) => {
     const validationName = localize({
@@ -66,11 +69,16 @@ function getValidation(referenceSchema: JSONSchema, contentSchema: JSONSchema): 
   const commonKeys = intersection(Object.keys(referenceSchema.properties), Object.keys(contentSchema.properties));
 
   return flatMap(commonKeys, (key) => {
-    const referenceValidation = onlyValidationTypes(Object.keys(referenceSchema.properties[key]));
-    const contentValidation = Object.keys(contentSchema.properties[key]);
+    const referenceValidation = onlyValidationTypes(getKeywords(referenceSchema, key));
+    const contentValidation = getKeywords(contentSchema, key);
 
     return difference(referenceValidation, contentValidation).map((validationType) => [key, validationType]);
   });
+}
+
+/** The keywords of a property, where a pattern with flags ("regexp") counts as a pattern */
+function getKeywords(schema: JSONSchema, key: string): string[] {
+  return Object.keys(schema.properties[key]).map((keyword) => (keyword === "regexp" ? "pattern" : keyword));
 }
 
 function onlyValidationTypes(keys: string[]): string[] {

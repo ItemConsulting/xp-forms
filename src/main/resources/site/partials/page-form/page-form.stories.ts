@@ -15,6 +15,7 @@ export default meta;
 
 export const formPage: StoryObj<PageForm> = {
   args: {
+    headingLevel: 2,
     title: "Innmeldingsskjema",
     text: "This is some intro text",
     submitButtonText: "Send inn",
@@ -49,6 +50,7 @@ export const formPage: StoryObj<PageForm> = {
 
 export const formPageWithError: StoryObj<PageForm> = {
   args: {
+    headingLevel: 2,
     title: "Newsletter",
     text: "This is some intro text",
     submitButtonText: "Continue",

@@ -47,7 +47,7 @@
           <items>
             <mixin name="field-props-common"/>
             <mixin name="options"/>
-            <mixin name="field-props-select"/>
+            <mixin name="field-props-radio"/>
           </items>
         </option>
 
