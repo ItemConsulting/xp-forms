@@ -1,6 +1,6 @@
 [#-- @ftlvariable name="picker" type="java.util.Map" --]
 
-[#import "../../partials/input-radiobuttons/input-radiobuttons.ftlh" as RadioButtons]
+[#import "../../form-fragments/input-radiobuttons/input-radiobuttons.ftlh" as RadioButtons]
 
 [#--
   Renders a form picker, and below it, in its own turbo-frame, what is chosen in it: another form picker or a form.

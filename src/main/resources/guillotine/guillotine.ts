@@ -1,13 +1,14 @@
 import type { DataFetchingEnvironment, Extensions, GraphQL, LocalContextRecord } from "@enonic-types/guillotine";
 import type { FormPageForm } from "/cms/form-fragments";
 import { forceArray } from "/lib/forms/arrays";
-import type { ContentForm } from "/lib/forms/contents";
+import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
+import { getReachable, type LookupPickerContent, toPickerOptions } from "/lib/forms/form-picker";
 import { getName } from "/lib/forms/form-utils";
 import { getFieldNameFromConfig } from "/lib/forms/honeypot";
 import { getPageJsonSchema, type JSONSchema } from "/lib/forms/json-schema";
 import { getLocale } from "/lib/forms/locale";
 import { getSpamPreventionType, getTurnstileSiteKey } from "/lib/forms/spam-prevention";
-import { getSite, getSiteConfig } from "/lib/xp/content";
+import { get as getContentByKey, getSite, getSiteConfig } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
 import { apiUrl, pageUrl } from "/lib/xp/portal";
 
@@ -20,6 +21,10 @@ import { apiUrl, pageUrl } from "/lib/xp/portal";
   the field types that use it implement, and the fields that held a copy are pointed at one shared
   type. The numbered copies are still listed in the schema, since Guillotine registers every type it
   generates, but no field refers to them.
+
+  A form picker gives every form picker and form that can be reached through its options, so a
+  frontend can follow the visitor's choices itself, and each option gets the unique value its choice
+  is sent as.
 
   On top of the stored data, a form gives the URL to send it to, its spam prevention, the JSON Schema
   of each page, and the problems an editor should fix. The name of a field falls back to one made
@@ -37,6 +42,9 @@ const OBJECT_TYPE_FORM_RADIOBUTTONS = "no_item_forms_Form_Radiobuttons";
 const OBJECT_TYPE_FORM_SELECT = "no_item_forms_Form_Select";
 const OBJECT_TYPE_FORM_CHECKBOXES = "no_item_forms_Form_Checkboxes";
 const OBJECT_TYPE_FORM_HIDDEN = "no_item_forms_Form_Hidden";
+const OBJECT_TYPE_FORM_PICKER = "no_item_forms_FormPicker";
+const OBJECT_TYPE_FORM_PICKER_DATA = "no_item_forms_FormPicker_Data";
+const OBJECT_TYPE_FORM_PICKER_FORMS = "no_item_forms_FormPicker_Forms";
 
 // One for each form fragment
 const INTERFACE_FIELD_PROPS_COMMON = "no_item_forms_FieldPropsCommon";
@@ -80,6 +88,8 @@ type Env<Source, Args extends Record<string, unknown> = Record<string, unknown>>
 type OptionSource = { text?: string; value?: string };
 
 type PropertiesSource = { _selected?: string | string[] };
+
+type FormPickerOptionSource = { text: string; contentId: string; name: string };
 
 export function extensions(graphQL: GraphQL): Extensions {
   const errorMessage = {
@@ -466,6 +476,58 @@ export function extensions(graphQL: GraphQL): Extensions {
           name: nameField,
         });
       },
+      [OBJECT_TYPE_FORM_PICKER]: (params) => {
+        params.addFields({
+          // This form picker first, then every form picker that can be chosen below it, each once,
+          // nearest first. A choice is followed 10 levels down at most, so form pickers that point to
+          // each other end.
+          reachableFormPickers: {
+            type: graphQL.nonNull(graphQL.list(graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM_PICKER)))),
+          },
+          // Every form that can be chosen in this form picker or one below it, each once
+          reachableForms: {
+            type: graphQL.nonNull(graphQL.list(graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM)))),
+          },
+        });
+      },
+      [OBJECT_TYPE_FORM_PICKER_DATA]: (params) => {
+        params.modifyFields({
+          // The legend of the radio buttons. "Choose form", in the form picker's language, when the
+          // editor gave none.
+          label: {
+            type: graphQL.nonNull(graphQL.GraphQLString),
+          },
+        });
+        params.addFields({
+          // The text of the button that applies the choice when the page has no JavaScript, such as
+          // "Choose", in the form picker's language
+          submitButtonText: {
+            type: graphQL.nonNull(graphQL.GraphQLString),
+          },
+        });
+        params.modifyFields({
+          // An option missing its text or the content it points to cannot be chosen, and is left out
+          forms: {
+            type: graphQL.nonNull(graphQL.list(graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM_PICKER_FORMS)))),
+            args: {},
+          },
+        });
+      },
+      [OBJECT_TYPE_FORM_PICKER_FORMS]: (params) => {
+        params.modifyFields({
+          text: {
+            type: graphQL.nonNull(graphQL.GraphQLString),
+          },
+        });
+        params.addFields({
+          // The value the choice is sent as, unique in its form picker. Made from the text, such as
+          // "resident-parking", with the option's position added when an earlier option's text gives
+          // the same, such as "car-private-3".
+          name: {
+            type: graphQL.nonNull(graphQL.GraphQLString),
+          },
+        });
+      },
     },
     resolvers: {
       [OBJECT_TYPE_FORM]: {
@@ -503,6 +565,28 @@ export function extensions(graphQL: GraphQL): Extensions {
             honeypotFieldName: type === "honeypot" ? getFieldNameFromConfig(siteConfig) : null,
           };
         },
+      },
+      [OBJECT_TYPE_FORM_PICKER]: {
+        // The data with the form picker's language in the local context, as a form's data has it
+        data: (env: Env<ContentFormPicker>) =>
+          graphQL.createDataFetcherResult<ContentFormPicker["data"], FormLocalContext>({
+            data: __.toScriptValue(env.source.data),
+            localContext: {
+              formLocale: getLocale({ content: env.source, site: getSite({ key: env.source._id }) }),
+            },
+            parentLocalContext: env.localContext,
+          }),
+        reachableFormPickers: (env: Env<ContentFormPicker>) =>
+          getReachable(env.source, lookupPickerContent).formPickers,
+        reachableForms: (env: Env<ContentFormPicker>) => getReachable(env.source, lookupPickerContent).forms,
+      },
+      [OBJECT_TYPE_FORM_PICKER_DATA]: {
+        label: (env: Env<ContentFormPicker["data"]>) =>
+          env.source.label ?? localize({ key: "part.formPickerView.label", locale: getFormLocale(env) }),
+        submitButtonText: (env: Env<ContentFormPicker["data"]>) =>
+          localize({ key: "part.formPickerView.submit", locale: getFormLocale(env) }),
+        forms: (env: Env<ContentFormPicker["data"]>): FormPickerOptionSource[] =>
+          toPickerOptions({ forms: env.source.forms }),
       },
       [OBJECT_TYPE_FORM_PAGES]: {
         submitButtonText: (env: Env<FormPageForm>) =>
@@ -543,6 +627,8 @@ export function extensions(graphQL: GraphQL): Extensions {
     },
   };
 }
+
+const lookupPickerContent: LookupPickerContent = (key) => getContentByKey<ContentForm | ContentFormPicker>({ key });
 
 function getFormLocale(env: Env<unknown>): string {
   return env.localContext.formLocale ?? getLocale({});

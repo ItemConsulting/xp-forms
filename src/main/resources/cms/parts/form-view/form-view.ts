@@ -2,6 +2,7 @@ import type { PartComponent, Request, Response } from "@enonic-types/core";
 import type { FormPageForm } from "/cms/form-fragments";
 import { process as processFormPage } from "/cms/form-fragments/form-page-form/form-page-form";
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
+import type { FormView } from "/cms/parts";
 import type { FreemarkerParams, SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/cms/processors/redirect";
 import { assetUrl } from "/lib/enonic/asset";
@@ -23,7 +24,7 @@ import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/
 
 export type { FormEvent } from "/lib/forms/submission";
 
-type FormViewPart = PartComponent<"no.item.forms:form-view">;
+type FormViewPart = PartComponent<"no.item.forms:form-view", FormView>;
 
 const view = resolve("./form-view.ftlh");
 

@@ -5,6 +5,7 @@ import {
   getFormParams,
   getParamName,
   getPartId,
+  getReachable,
   type LookupPickerContent,
   MAX_DEPTH,
   type PickerConfig,
@@ -239,5 +240,50 @@ describe("getPartId", () => {
     assert.equal(getPartId("/main/0", "root"), "main-0");
     assert.equal(getPartId(undefined, "root"), "form-picker-root");
     assert.equal(getPartId(undefined, "root"), getPartId(undefined, "root"));
+  });
+});
+
+describe("getReachable", () => {
+  it("lists the form picker, the form pickers below it and their forms, each once", () => {
+    const shared = formPicker("shared", [{ text: "Pets", contentId: "pets" }]);
+    const top = formPicker("top", [
+      { text: "Parking", contentId: "parking" },
+      { text: "Shared", contentId: "shared" },
+      { text: "Pets", contentId: "pets" },
+      { text: "Gone", contentId: "deleted" },
+    ]);
+    const reachable = getReachable(
+      top,
+      lookupFrom([top, parkingPicker, shared, form("resident"), form("visitor"), form("pets")]),
+    );
+
+    assert.deepEqual(
+      reachable.formPickers.map((content) => content._id),
+      ["top", "parking", "shared"],
+    );
+    assert.deepEqual(
+      reachable.forms.map((content) => content._id),
+      ["pets", "resident", "visitor"],
+    );
+  });
+
+  it("ends when form pickers point to each other", () => {
+    const a = formPicker("a", [{ text: "B", contentId: "b" }]);
+    const b = formPicker("b", [{ text: "A", contentId: "a" }]);
+
+    assert.deepEqual(
+      getReachable(a, lookupFrom([a, b])).formPickers.map((content) => content._id),
+      ["a", "b"],
+    );
+  });
+
+  it("does not follow the choices in a form picker at the last level", () => {
+    const chain = Array.from({ length: MAX_DEPTH + 2 }, (_, index) =>
+      formPicker(`p${index}`, [{ text: "Next", contentId: `p${index + 1}` }]),
+    );
+    const reachable = getReachable(chain[0], lookupFrom(chain));
+
+    // The form pickers at depth 0 to MAX_DEPTH can be shown
+    assert.equal(reachable.formPickers.length, MAX_DEPTH + 1);
   });
 });

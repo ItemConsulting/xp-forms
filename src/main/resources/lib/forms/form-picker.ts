@@ -1,9 +1,9 @@
 import type { Request } from "@enonic-types/core";
+import type { HiddenValue, PickerLevel } from "/cms/parts/form-picker-view/form-picker-view.freemarker";
 import { find, first, forceArray } from "/lib/forms/arrays";
 import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
 import { partPathToId } from "/lib/forms/utils";
 import { sanitize } from "/lib/xp/common";
-import type { HiddenValue, PickerLevel } from "/site/parts/form-picker-view/form-picker-view.freemarker";
 
 /**
  * The query params with the choices start with "_", which a name made from a field's label never has
@@ -138,6 +138,50 @@ export function resolvePickerChain(
   }
 
   return { pickers: [picker] };
+}
+
+/** The form pickers and forms a visitor can reach from a form picker, by the choices that are followed */
+export type Reachable = {
+  /** The form picker itself first, then the ones below it, nearest first */
+  formPickers: ContentFormPicker[];
+  forms: ContentForm[];
+};
+
+/**
+ * Every form picker and form that can be shown below a form picker, each once, for a frontend that follows the
+ * choices itself. Goes as deep as `resolvePickerChain` follows choices: a form picker at the last level is shown, but
+ * what is chosen in it is not.
+ */
+export function getReachable(root: ContentFormPicker, lookup: LookupPickerContent): Reachable {
+  const reachable: Reachable = { formPickers: [root], forms: [] };
+  const seen = [root._id];
+  let level = [root];
+
+  for (let depth = 0; depth < MAX_DEPTH && level.length > 0; depth++) {
+    const next: ContentFormPicker[] = [];
+
+    level.forEach((formPicker) => {
+      toPickerOptions(toNestedPickerConfig(formPicker)).forEach(({ contentId }) => {
+        if (seen.indexOf(contentId) !== -1) {
+          return;
+        }
+
+        seen.push(contentId);
+        const content = lookup(contentId);
+
+        if (content?.type === "no.item.forms:form") {
+          reachable.forms.push(content);
+        } else if (content && isContentFormPicker(content)) {
+          reachable.formPickers.push(content);
+          next.push(content);
+        }
+      });
+    });
+
+    level = next;
+  }
+
+  return reachable;
 }
 
 /** Nests the form pickers, so each one has the one chosen in it as `next`. The last one gets the form view. */

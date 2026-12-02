@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://www.schemastore.org/enonic-xp-content-type-8.0.0.json
+kind: "ContentType"
+superType: "base:structured"
+title:
+  text: "Form picker"
+  i18n: "contentType.formPicker.displayName"
+description:
+  text: "Lets the user choose between forms, and other form pickers"
+  i18n: "contentType.formPicker.description"
+form:
+  - type: "TextLine"
+    name: "title"
+    label:
+      text: "Title"
+      i18n: "contentType.formPicker.title"
+    occurrences:
+      min: 0
+      max: 1
+  - type: "HtmlArea"
+    name: "text"
+    label:
+      text: "Text"
+      i18n: "contentType.formPicker.text"
+    occurrences:
+      min: 0
+      max: 1
+  - type: "TextLine"
+    name: "label"
+    label:
+      text: "Label for the options"
+      i18n: "contentType.formPicker.label"
+    helpText:
+      text: "The question shown above the radio buttons, for example \"What do you want to apply for?\". Defaults to \"Choose form\""
+      i18n: "contentType.formPicker.labelHelpText"
+    occurrences:
+      min: 0
+      max: 1
+  - type: "ItemSet"
+    name: "forms"
+    label:
+      text: "Options"
+      i18n: "contentType.formPicker.forms"
+    helpText:
+      text: "The options the user chooses between"
+      i18n: "contentType.formPicker.forms.helpText"
+    occurrences:
+      min: 1
+      max: 0
+    items:
+      - type: "TextLine"
+        name: "text"
+        label:
+          text: "Option text"
+          i18n: "contentType.formPicker.forms.text"
+        helpText:
+          text: "The text next to the radio button"
+          i18n: "contentType.formPicker.forms.textHelpText"
+        occurrences:
+          min: 1
+          max: 1
+      - type: "ContentSelector"
+        name: "contentId"
+        label:
+          text: "Form or form picker"
+          i18n: "contentType.formPicker.forms.contentId"
+        helpText:
+          text: "Shown below the options when this option is chosen. Choose a form picker to give the user more options to choose between"
+          i18n: "contentType.formPicker.forms.contentIdHelpText"
+        occurrences:
+          min: 1
+          max: 1
+        allowContentType:
+          - "${app}:form"
+          - "${app}:form-picker"

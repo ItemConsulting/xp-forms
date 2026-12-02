@@ -1,4 +1,4 @@
-import type { InputRadioButtons } from "/site/partials/input-radiobuttons/input-radiobuttons.freemarker";
+import type { InputRadioButtons } from "/cms/form-fragments/input-radiobuttons/input-radiobuttons.freemarker";
 
 export type FreemarkerParams = {
   picker: PickerLevel;

@@ -1,4 +1,8 @@
 import type { Content, PartComponent, Request, Response } from "@enonic-types/core";
+import type { FormPickerView } from "/cms/parts";
+import type { FreemarkerParams } from "/cms/parts/form-picker-view/form-picker-view.freemarker";
+import { createScriptTag, getFormViewHeadEnd, renderFormView } from "/cms/parts/form-view/form-view";
+import { HEADER_KEY_STATUS } from "/cms/processors/redirect";
 import { assetUrl } from "/lib/enonic/asset";
 import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
 import {
@@ -13,11 +17,8 @@ import { assertIsDefined } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { get as getContentByKey } from "/lib/xp/content";
 import { getComponent, getContent, getSiteConfig, processHtml } from "/lib/xp/portal";
-import type { FreemarkerParams } from "/site/parts/form-picker-view/form-picker-view.freemarker";
-import { createScriptTag, getFormViewHeadEnd, renderFormView } from "/site/parts/form-view/form-view";
-import { HEADER_KEY_STATUS } from "/site/processors/redirect";
 
-type FormPickerViewPart = PartComponent<"no.item.forms:form-picker-view">;
+type FormPickerViewPart = PartComponent<"no.item.forms:form-picker-view", FormPickerView>;
 
 const view = resolve("./form-picker-view.ftlh");
 

@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://www.schemastore.org/enonic-xp-part-8.0.0.json
+kind: "Part"
+title:
+  text: "Form picker"
+  i18n: "part.formPickerView.displayName"
+description:
+  text: "Lets the user choose which form to fill out"
+  i18n: "part.formPickerView.description"
+form:
+  - type: "ContentSelector"
+    name: "formPicker"
+    label:
+      text: "Form picker"
+      i18n: "part.formPickerView.formPicker"
+    helpText:
+      text: "The form picker to show. Can be left empty when the part is placed on a form picker, which is then shown"
+      i18n: "part.formPickerView.formPickerHelpText"
+    occurrences:
+      min: 0
+      max: 1
+    allowContentType:
+      - "${app}:form-picker"
