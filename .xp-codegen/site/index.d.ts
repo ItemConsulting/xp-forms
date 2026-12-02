@@ -20,7 +20,7 @@ declare global {
             _selected: "turnstile";
 
             /**
-             * Text
+             * Cloudflare turnstile
              */
             turnstile: {
               /**
@@ -41,7 +41,7 @@ declare global {
             _selected: "honeypot";
 
             /**
-             * Text
+             * Honeypot
              */
             honeypot: {
               /**
@@ -68,12 +68,12 @@ declare global {
               /**
                * Sender email address
                */
-              formSubmissionSenderEmail?: string;
+              formSubmissionSenderEmail: string;
 
               /**
                * Receiver email address
                */
-              formSubmissionReceiverEmail?: string;
+              formSubmissionReceiverEmail: string;
             };
           };
     }

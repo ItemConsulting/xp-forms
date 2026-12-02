@@ -10,7 +10,7 @@ import {
   getReferenceJsonSchema,
   type Integration,
 } from "/lib/forms/extensions";
-import { getValidators } from "/lib/forms/form-utils";
+import { type FormPageRaw, getName, getValidators } from "/lib/forms/form-utils";
 import { getFieldNameFromConfig, verify as verifyHoneypot } from "/lib/forms/honeypot";
 import { type FormFieldNormalized, getJsonSchema, normalizeFields, resolveValues } from "/lib/forms/json-schema";
 import { getLocale } from "/lib/forms/locale";
@@ -52,7 +52,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
   const content = getContent<ContentForm>();
   const part = getComponent<FormViewPart>();
   const siteConfig = getSiteConfig<XP.SiteConfig>();
-  const spamPreventionType = siteConfig?.spamPrevention._selected ?? "honeypot";
+  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
 
   assertIsDefined(content);
   assertIsDefined(part);
@@ -62,7 +62,14 @@ export function all(req: Request<{ params: QueryParams }>): Response {
   const pagesRaw = forceArray(content.data.pages);
   const hasReviewPage = content.data.reviewPage?._selected === "showReviewPage";
   const totalPages = pagesRaw.length + (hasReviewPage ? 1 : 0) + SUCCESS_PAGE_COUNT;
-  const currentPageNumber = Math.max(parseInt(page ?? part.config.firstPageNumber ?? "1", 10), RETURN_REVIEW_PAGE);
+  const firstPageNumber = parseInt(part.config.firstPageNumber ?? "1", 10);
+  const requestedPageNumber = page === undefined ? firstPageNumber : parseInt(page, 10);
+  // A page parameter that is not a number gives the first page
+  const currentPageNumber = Math.max(
+    // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
+    isNaN(requestedPageNumber) ? firstPageNumber : requestedPageNumber,
+    RETURN_REVIEW_PAGE,
+  );
   const currentPageIndex = Math.min(currentPageNumber, totalPages) - 1; // zero indexed
   const currentPageRaw = pagesRaw[currentPageIndex];
   const locale = getLocale({ content });
@@ -70,6 +77,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
   const values: SubmittedValues = {
     ...getPrepopulationValues(content.data.integrationId),
     ...loadFromStore(req, content._id),
+    ...(req.method === "POST" ? getUncheckedCheckboxes(currentPageRaw) : {}),
     ...valuesFromUser,
   };
 
@@ -131,6 +139,8 @@ export function all(req: Request<{ params: QueryParams }>): Response {
     values,
     errors,
     pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
+    // Parts added before the setting existed have no value, and get the default
+    headingLevel: part.config.headingLevel === "1" ? 1 : 2,
     spamPreventionConfig: getSpamPreventionConfig(siteConfig),
   });
 
@@ -157,6 +167,7 @@ export function all(req: Request<{ params: QueryParams }>): Response {
         .concat(
           createScriptTag(assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }), spamPreventionType === "turnstile"),
         )
+        .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
         .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
         .concat(createStyleTag("styles/main.min.css", siteConfig.includeStyles ?? true))
         .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot")),
@@ -206,6 +217,19 @@ function getAdminErrors(
   return adminErrors;
 }
 
+/**
+ * A browser posts nothing for a group of checkboxes where none is checked. The checkboxes of the posted
+ * page are therefore emptied first, so that an earlier answer isn't kept when the user unchecks all of them.
+ */
+function getUncheckedCheckboxes(page: FormPageRaw | undefined): SubmittedValues {
+  return forceArray(page?.fields).reduce<SubmittedValues>((result, field) => {
+    if (field._selected === "checkboxes") {
+      result[getName(field.checkboxes)] = [];
+    }
+    return result;
+  }, {});
+}
+
 function redirectToPage(content: ContentForm, pageNumber: number): Response {
   return {
     status: 303,
@@ -252,17 +276,16 @@ function createStyleTag(path: string, include: boolean): string[] {
   return include ? [`<link href="${assetUrl({ path })}" rel="stylesheet">`] : [];
 }
 
+function createModuleScriptTag(path: string): string[] {
+  return [`<script type="module" src="${path}"></script>`];
+}
+
 function createScriptTag(path: string, include: boolean): string[] {
   return include ? [`<script src="${path}" async defer></script>`] : [];
 }
 
 function getSpamPreventionConfig(siteConfig: XP.SiteConfig | undefined): SpamPreventionConfig {
-  switch (siteConfig?.spamPrevention._selected) {
-    case "honeypot":
-      return {
-        type: "honeypot",
-        honeypotFiledName: getFieldNameFromConfig(),
-      };
+  switch (siteConfig?.spamPrevention?._selected) {
     case "turnstile": {
       const turnstileSiteKey = siteConfig.spamPrevention.turnstile.turnstileSiteKey ?? app.config.turnstileSiteKey;
       assertIsDefined(turnstileSiteKey, "turnstileSiteKey");
@@ -271,9 +294,11 @@ function getSpamPreventionConfig(siteConfig: XP.SiteConfig | undefined): SpamPre
         turnstileSiteKey,
       };
     }
+    // Spam prevention is mandatory. Site configs saved before it became mandatory can have nothing selected.
     default:
       return {
-        type: "none",
+        type: "honeypot",
+        honeypotFiledName: getFieldNameFromConfig(),
       };
   }
 }

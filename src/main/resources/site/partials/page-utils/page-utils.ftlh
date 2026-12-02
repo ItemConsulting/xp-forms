@@ -1,4 +1,5 @@
-[#macro errorSummary errors pageId]
+[#-- "links" can have the URL to the field of an error, for fields that are not on this page --]
+[#macro errorSummary errors pageId links={}]
   [#list errors!{}]
     <ds-error-summary class="ds-error-summary">
       <h2>${portal.localize("part.formView.thereIsAProblem")}</h2>
@@ -10,7 +11,7 @@
               <a
                 class="ds-link"
                 data-color="neutral"
-                href="#${pageId}-${key}"
+                href="${links[key]!("#" + pageId + "-" + key)}"
                 data-turbo="false">
 
                 ${value}

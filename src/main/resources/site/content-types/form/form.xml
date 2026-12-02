@@ -38,7 +38,7 @@
         <input name="submitButtonText" type="TextLine">
           <label i18n="contentType.form.submitButtonText">Submit button text</label>
           <occurrences minimum="1" maximum="1"/>
-          <default>Neste</default>
+          <default>Fortsett</default>
         </input>
       </items>
     </item-set>

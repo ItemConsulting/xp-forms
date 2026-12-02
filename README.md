@@ -7,7 +7,7 @@
 
 ### Spam prevention
 
-You can choose between two types of spam prevention. [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) or a simple "honeypot".
+You can choose between two types of spam prevention. [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/) or a simple "honeypot". Spam prevention is mandatory, and "honeypot" is selected by default.
 
  1. You can configure the `turnstileSiteKey` and `turnstileSecretKey` in the site configuration, or in the *no.item.forms.cfg* file under *XP_HOME/config*.
      ```ini

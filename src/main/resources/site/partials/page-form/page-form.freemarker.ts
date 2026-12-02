@@ -10,6 +10,7 @@ export type PageForm = {
   frameId: string;
   pageId: string;
   title: string;
+  headingLevel: HeadingLevel;
   text?: string;
   fields: Field[];
   errors: Errors;
@@ -17,6 +18,9 @@ export type PageForm = {
   backUrl?: string;
   spamPreventionConfig: SpamPreventionConfig;
 };
+
+/** The level of the heading that holds the title of a page: `<h1>` or `<h2>` */
+export type HeadingLevel = 1 | 2;
 
 export type Field = InputText | InputTextArea | InputSelect | InputCheckboxes | InputRadioButtons | HiddenField;
 

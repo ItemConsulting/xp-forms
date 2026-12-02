@@ -3,6 +3,7 @@ import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import type { Errors } from "/lib/forms/types";
 import { partPathToId } from "/lib/forms/utils";
+import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import { process as processFormPage } from "/site/partials/page-form/page-form";
 import { process as processReviewPage } from "/site/partials/page-review/page-review";
 import { process as processSuccessPage } from "/site/partials/page-success/page-success";
@@ -20,6 +21,7 @@ type GetPagesParams = {
   values: SubmittedValues;
   errors: Errors;
   pageIndex: number;
+  headingLevel: HeadingLevel;
   spamPreventionConfig: SpamPreventionConfig;
 };
 
@@ -30,6 +32,7 @@ export function getPages({
   values,
   errors,
   pageIndex,
+  headingLevel,
   spamPreventionConfig,
 }: GetPagesParams): string[] {
   const partId = partPathToId(part.path);
@@ -48,6 +51,7 @@ export function getPages({
         errors,
         content,
         pageNumber: index + 1,
+        headingLevel,
         spamPreventionConfig,
       }),
     );
@@ -61,6 +65,7 @@ export function getPages({
             values,
             isPreviewReviewPage,
             pageNumber: pageIndex + 1,
+            headingLevel,
             errors,
             spamPreventionConfig,
           }),
@@ -82,6 +87,7 @@ export function getPages({
       values,
       isPreviewReviewPage,
       pageNumber: pageIndex + 1,
+      headingLevel,
       errors,
       spamPreventionConfig,
     });
@@ -98,6 +104,7 @@ export function getPages({
         errors,
         content,
         pageNumber: pageIndex + 1,
+        headingLevel,
         spamPreventionConfig,
       }),
     ];

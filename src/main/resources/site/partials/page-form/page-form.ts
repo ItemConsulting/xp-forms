@@ -1,11 +1,11 @@
 import { forceArray } from "/lib/forms/arrays";
-import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue } from "/lib/forms/form-utils";
+import { type FormFieldRaw, type FormPageRaw, getName, hasSelectedValue, processHelpText } from "/lib/forms/form-utils";
 import type { Errors } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
 import { type Content, pageUrl, processHtml } from "/lib/xp/portal";
-import type { Field, PageForm } from "/site/partials/page-form/page-form.freemarker";
+import type { Field, HeadingLevel, PageForm } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
 
@@ -23,6 +23,7 @@ export type ProcessParams = {
   errors: Errors;
   content: Content;
   pageNumber: number;
+  headingLevel: HeadingLevel;
   spamPreventionConfig: SpamPreventionConfig;
 };
 
@@ -35,6 +36,7 @@ export function process(params: ProcessParams): string {
     frameId: `${params.partId}-frame`,
     pageId,
     title: params.page.title,
+    headingLevel: params.headingLevel,
     text: processHtml({
       value: params.page.text ?? "",
     }),
@@ -73,9 +75,7 @@ function getField(field: FormFieldRaw, pageId: string, values: SubmittedValues):
         id: `${pageId}-${getName(field.input)}`,
         label: field.input.label,
         name: getName(field.input),
-        helpText: processHtml({
-          value: field.input.helpText ?? "",
-        }),
+        helpText: processHelpText(field.input.helpText),
         value: getFirstValue(values, field.input) ?? field.input.value,
         placeholder: field.input.properties?.placeholder?.placeholder,
         autocomplete: field.input.properties?.autocomplete?.autocomplete,
@@ -91,7 +91,7 @@ function getField(field: FormFieldRaw, pageId: string, values: SubmittedValues):
         name: getName(field.textarea),
         cols: field.textarea.cols,
         rows: field.textarea.rows,
-        helpText: field.textarea.helpText,
+        helpText: processHelpText(field.textarea.helpText),
         value: getFirstValue(values, field.textarea) ?? field.textarea.value,
         placeholder: field.textarea.properties?.placeholder?.placeholder,
         autocomplete: field.textarea.properties?.autocomplete?.autocomplete,
@@ -106,7 +106,7 @@ function getField(field: FormFieldRaw, pageId: string, values: SubmittedValues):
         id: `${pageId}-${getName(field.select)}`,
         label: field.select.label,
         name: getName(field.select),
-        helpText: field.select.helpText,
+        helpText: processHelpText(field.select.helpText),
         value: selectValue,
         options: forceArray(field.select.options)
           .filter((option) => option.value && option.text)
@@ -123,7 +123,7 @@ function getField(field: FormFieldRaw, pageId: string, values: SubmittedValues):
         id: `${pageId}-${getName(field.checkboxes)}`,
         label: field.checkboxes.label,
         name: getName(field.checkboxes),
-        helpText: field.checkboxes.helpText,
+        helpText: processHelpText(field.checkboxes.helpText),
         value: checkboxesValue,
         options: forceArray(field.checkboxes.options)
           .filter((option) => option.value && option.text)
@@ -139,12 +139,13 @@ function getField(field: FormFieldRaw, pageId: string, values: SubmittedValues):
         id: `${pageId}-${getName(field.radiobuttons)}`,
         label: field.radiobuttons.label,
         name: getName(field.radiobuttons),
-        helpText: field.radiobuttons.helpText,
+        helpText: processHelpText(field.radiobuttons.helpText),
         value: radioButtonsValue,
         options: forceArray(field.radiobuttons.options)
           .filter((option) => option.value && option.text)
           .map(setChecked(radioButtonsValue)),
-        required: hasSelectedValue(field.radiobuttons.properties, "validationRequired"),
+        // Radio buttons are always required, since the user can't undo a choice
+        required: true,
       };
     }
 

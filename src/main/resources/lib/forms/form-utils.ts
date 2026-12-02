@@ -11,6 +11,7 @@ import {
   requiredValidator,
 } from "/lib/forms/validation";
 import { sanitize } from "/lib/xp/common";
+import { processHtml } from "/lib/xp/portal";
 import type { Form as FormRaw } from "/site/content-types";
 import type { SubmittedValue } from "/site/parts/form-view/form-view.freemarker";
 
@@ -24,6 +25,11 @@ export type Properties<Type extends Exclude<FormFieldTypes, "hidden">> = PickSel
 
 export function getName(field: { label?: string; name?: string }): string {
   return field.name ?? sanitize(field.label ?? "");
+}
+
+// The help text is written in an HtmlArea, so links and macros in it must be processed
+export function processHelpText(helpText: string | undefined): string | undefined {
+  return helpText ? processHtml({ value: helpText }) : undefined;
 }
 
 export function hasSelectedValue<T extends string>(properties: { _selected: T[] }, value: NoInfer<T>): boolean {
@@ -57,16 +63,23 @@ export function getValidators(field: FormFieldRaw): Record<string, StandardSchem
 
       return validators.length > 0 ? { [inputName]: combineValidators(validators) } : {};
     }
-    case "select":
-    case "radiobuttons": {
-      const selectName = getName(field._selected === "select" ? field.select : field.radiobuttons);
-      const properties = field._selected === "select" ? field.select.properties : field.radiobuttons.properties;
+    case "select": {
+      const selectName = getName(field.select);
 
-      if (hasSelectedValue(properties, "validationRequired")) {
-        validators.push(requiredValidator([selectName], properties.validationRequired));
+      if (hasSelectedValue(field.select.properties, "validationRequired")) {
+        validators.push(requiredValidator([selectName], field.select.properties.validationRequired));
       }
 
       return validators.length > 0 ? { [selectName]: combineValidators(validators) } : {};
+    }
+    case "radiobuttons": {
+      const radioButtonsName = getName(field.radiobuttons);
+
+      // Radio buttons are always required, since the user can't undo a choice.
+      // Forms saved before this was the case might not have "validationRequired" selected.
+      validators.push(requiredValidator([radioButtonsName], field.radiobuttons.properties?.validationRequired ?? {}));
+
+      return { [radioButtonsName]: combineValidators(validators) };
     }
     case "checkboxes": {
       const checkboxesName = getName(field.checkboxes);

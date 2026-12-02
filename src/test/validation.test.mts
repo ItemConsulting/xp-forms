@@ -89,6 +89,23 @@ describe("patternValidator", () => {
     assert.deepEqual(run(validator, ["1"]), { issues: [{ message: "bad", path: ["f"] }] });
   });
 
+  it("leaves out a pattern that is not a valid regular expression, and logs a warning", (t) => {
+    const warn = t.mock.method(console, "warn", () => {});
+    const invalid = patternValidator(["f"], { regexString: "/[a-/", errorMessage: "bad" });
+
+    assert.deepEqual(run(invalid, "anything"), { value: "anything" });
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(String(warn.mock.calls[0].arguments[0]), /"\/\[a-\/".*"f"/);
+  });
+
+  it("does not log for an empty value, which is not checked against the pattern", (t) => {
+    const warn = t.mock.method(console, "warn", () => {});
+    const invalid = patternValidator(["f"], { regexString: "/[a-/", errorMessage: "bad" });
+
+    assert.deepEqual(run(invalid, ""), { value: "" });
+    assert.equal(warn.mock.callCount(), 0);
+  });
+
   it("accepts a RegExp instance for regexString", () => {
     const re = patternValidator(["f"], { regexString: /^\d+$/, errorMessage: "bad" });
     assert.deepEqual(run(re, "42"), { value: "42" });

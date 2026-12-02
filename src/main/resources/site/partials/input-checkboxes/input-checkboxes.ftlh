@@ -10,15 +10,17 @@
     <legend class="ds-label">${field.label}</legend>
 
     [#if field.helpText?has_content]
-      <p id="${field.id}-help-text" class="ds-paragraph" data-variant="default">
+      [#-- A <div>, since the help text is rich text that consists of paragraphs of its own --]
+      <div id="${field.id}-help-text" data-field="description">
         ${field.helpText?no_esc}
-      </p>
+      </div>
     [/#if]
 
     [@Field.renderErrorList field errors /]
 
     [#list field.options![] as option]
-      [#assign id=field.id + "-" + option_index]
+      [#-- The first option has the id of the field, so that the link in the error summary moves focus to it --]
+      [#assign id=(option_index == 0)?then(field.id, field.id + "-" + option_index)]
       <div class="ds-field">
         <input
           type="checkbox"

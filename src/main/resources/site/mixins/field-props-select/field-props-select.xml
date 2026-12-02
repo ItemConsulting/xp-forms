@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <mixin xmlns="urn:enonic:xp:model:1.0">
-  <display-name i18n="mixin.fieldPropsSelect.displayName">Common selection fields</display-name>
-  <description i18n="mixin.fieldPropsSelect.description">Fields that are common for select and input[type=radio]</description>
+  <display-name i18n="mixin.fieldPropsSelect.displayName">Properties for select fields</display-name>
+  <description i18n="mixin.fieldPropsSelect.description">Validation configuration for select fields</description>
 
   <form>
     <option-set name="properties">

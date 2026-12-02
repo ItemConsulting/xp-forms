@@ -13,5 +13,16 @@
       </config>
       <default>1</default>
     </input>
+
+    <input name="headingLevel" type="RadioButton">
+      <label i18n="part.formView.headingLevel">Heading level of page titles</label>
+      <help-text i18n="part.formView.headingLevelHelpText">Use h1 when the form's page title is the main heading of the web page. Otherwise use h2.</help-text>
+      <occurrences minimum="1" maximum="1" />
+      <config>
+        <option value="1" i18n="part.formView.headingLevel.h1">h1</option>
+        <option value="2" i18n="part.formView.headingLevel.h2">h2</option>
+      </config>
+      <default>2</default>
+    </input>
   </form>
 </part>

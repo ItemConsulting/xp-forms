@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<mixin xmlns="urn:enonic:xp:model:1.0">
+  <display-name i18n="mixin.fieldPropsRadio.displayName">Properties for radio buttons</display-name>
+  <description i18n="mixin.fieldPropsRadio.description">Validation configuration for radio buttons</description>
+
+  <form>
+    <option-set name="properties">
+      <label i18n="mixin.fieldPropsSelect.properties">Properties</label>
+      <occurrences minimum="1" maximum="1"/>
+
+      <!-- Radio buttons are always required, since a choice can't be undone. The option exists to hold the error message. -->
+      <options minimum="1" maximum="1">
+        <option name="validationRequired">
+          <label i18n="mixin.fieldPropsSelect.required">Validation: Required</label>
+          <help-text i18n="mixin.fieldPropsRadio.requiredHelpText">Radio buttons always need an answer, because the user cannot undo a choice. If not answering should be allowed, add an option such as "None".</help-text>
+          <default>true</default>
+          <items>
+            <input name="errorMessage" type="TextLine">
+              <label i18n="mixin.fieldPropsSelect.errorMessage">Error message</label>
+              <occurrences minimum="0" maximum="1"/>
+            </input>
+          </items>
+        </option>
+      </options>
+    </option-set>
+  </form>
+</mixin>
