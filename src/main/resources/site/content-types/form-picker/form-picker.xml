@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<content-type xmlns="urn:enonic:xp:model:1.0">
+  <display-name i18n="contentType.formPicker.displayName">Form picker</display-name>
+  <description i18n="contentType.formPicker.description">Lets the user choose between forms, and other form pickers</description>
+  <super-type>base:structured</super-type>
+
+  <form>
+    <input name="title" type="TextLine">
+      <label i18n="contentType.formPicker.title">Title</label>
+      <occurrences minimum="0" maximum="1"/>
+    </input>
+
+    <input name="text" type="HtmlArea">
+      <label i18n="contentType.formPicker.text">Text</label>
+      <occurrences minimum="0" maximum="1"/>
+    </input>
+
+    <input name="label" type="TextLine">
+      <label i18n="contentType.formPicker.label">Label for the options</label>
+      <help-text i18n="contentType.formPicker.labelHelpText">The question shown above the radio buttons, for example "What do you want to apply for?". Defaults to "Choose form"</help-text>
+      <occurrences minimum="0" maximum="1"/>
+    </input>
+
+    <item-set name="forms">
+      <label i18n="contentType.formPicker.forms">Options</label>
+      <help-text i18n="contentType.formPicker.forms.helpText">The options the user chooses between</help-text>
+      <occurrences minimum="1" maximum="0"/>
+      <items>
+        <input name="text" type="TextLine">
+          <label i18n="contentType.formPicker.forms.text">Option text</label>
+          <help-text i18n="contentType.formPicker.forms.textHelpText">The text next to the radio button</help-text>
+          <occurrences minimum="1" maximum="1"/>
+        </input>
+
+        <input name="contentId" type="ContentSelector">
+          <label i18n="contentType.formPicker.forms.contentId">Form or form picker</label>
+          <help-text i18n="contentType.formPicker.forms.contentIdHelpText">Shown below the options when this option is chosen. Choose a form picker to give the user more options to choose between</help-text>
+          <occurrences minimum="1" maximum="1"/>
+          <config>
+            <allowContentType>form</allowContentType>
+            <allowContentType>form-picker</allowContentType>
+          </config>
+        </input>
+      </items>
+    </item-set>
+  </form>
+</content-type>

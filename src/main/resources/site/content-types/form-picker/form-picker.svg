@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" fill="none">
+  <path fill="#53585f" fill-rule="evenodd" d="M1.5 0h33C36 0 36 0 36 1.5v33c0 1.5 0 1.5-1.5 1.5h-33C0 36 0 36 0 34.5v-33C0 0 0 0 1.5 0ZM3 3v30h30V3Z"/>
+  <circle cx="10" cy="10" r="3" fill="#53585f"/>
+  <circle cx="10" cy="18" r="2.25" stroke="#53585f" stroke-width="1.5"/>
+  <circle cx="10" cy="26" r="2.25" stroke="#53585f" stroke-width="1.5"/>
+  <rect width="12" height="3" x="16" y="8.5" fill="#53585f" rx="1.5"/>
+  <rect width="12" height="3" x="16" y="16.5" fill="#53585f" rx="1.5"/>
+  <rect width="12" height="3" x="16" y="24.5" fill="#53585f" rx="1.5"/>
+</svg>

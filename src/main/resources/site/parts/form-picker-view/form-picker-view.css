@@ -1,0 +1,11 @@
+.forms-picker-view {
+  display: flex;
+  flex-direction: column;
+  /* The same gap as between the fields in a form, so the pickers and the chosen form look like one form */
+  row-gap: var(--ds-size-8);
+
+  /* Only their content takes part in the layout, so nested pickers line up, and an empty frame adds no gap */
+  .forms-picker-view__frame {
+    display: contents;
+  }
+}

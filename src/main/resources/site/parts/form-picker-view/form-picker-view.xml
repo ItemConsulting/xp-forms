@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<part xmlns="urn:enonic:xp:model:1.0">
+  <display-name i18n="part.formPickerView.displayName">Form picker</display-name>
+  <description i18n="part.formPickerView.description">Lets the user choose which form to fill out</description>
+
+  <form>
+    <input name="formPicker" type="ContentSelector">
+      <label i18n="part.formPickerView.formPicker">Form picker</label>
+      <help-text i18n="part.formPickerView.formPickerHelpText">The form picker to show. Can be left empty when the part is placed on a form picker, which is then shown</help-text>
+      <occurrences minimum="0" maximum="1"/>
+      <config>
+        <allowContentType>form-picker</allowContentType>
+      </config>
+    </input>
+  </form>
+</part>

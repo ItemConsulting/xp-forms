@@ -1,0 +1,218 @@
+# form-picker-view Specification
+
+## Purpose
+
+The `form-picker-view` part lets a visitor find the right form by answering one or more radio-button questions, defined in `form-picker` contents, and then shows the first page of the chosen form. The rest of the form is shown by the `form-view` part on the form's own content.
+
+## Requirements
+
+### Requirement: Which form picker is shown
+
+The part SHALL have one optional setting, "Form picker", that accepts only a `form-picker` content. The part SHALL show the form picker chosen in the setting. When none is chosen and the part is placed on a `form-picker` content, it SHALL show that content. Otherwise the part SHALL render nothing.
+
+#### Scenario: Form picker chosen in the part
+
+- **WHEN** the part's setting points to a form picker
+- **THEN** that form picker is shown, whatever content the part is placed on
+
+#### Scenario: Part on a form picker content
+
+- **WHEN** the setting is empty and the part is placed on a `form-picker` content
+- **THEN** that content's form picker is shown
+
+#### Scenario: Nothing to show
+
+- **WHEN** the setting is empty and the part is placed on another content type
+- **THEN** the part renders nothing
+
+#### Scenario: Chosen form picker no longer exists
+
+- **WHEN** the setting points to a content that has been deleted, or is not a form picker
+- **THEN** the part renders nothing
+
+### Requirement: Title and text of the first form picker
+
+The first form picker shown SHALL show its title as a heading and its text above its options. When the form picker is the content the part is placed on and it has no title, its display name SHALL be the title. When there is neither a title nor a text, no empty title area SHALL be rendered.
+
+#### Scenario: Title and text
+
+- **WHEN** the shown form picker has a title and a text
+- **THEN** the title is shown as an `h2` heading, followed by the text, above the radio buttons
+
+#### Scenario: Part on a form picker without a title
+
+- **WHEN** the part shows the form picker it is placed on, and that form picker has no title
+- **THEN** the form picker's display name is shown as the heading
+
+#### Scenario: Neither title nor text
+
+- **WHEN** a form picker chosen in the part's setting has neither a title nor a text
+- **THEN** the radio buttons are the first thing the part shows
+
+### Requirement: Options as radio buttons
+
+A form picker's options SHALL be shown as one required group of radio buttons, with the form picker's label as its legend, or "Choose form" in the visitor's language when it has none. Options without a text or a target SHALL NOT be shown.
+
+#### Scenario: Default label
+
+- **WHEN** a form picker without a label is shown in Norwegian
+- **THEN** the legend of the radio buttons is "Velg skjema"
+
+#### Scenario: Editor's label
+
+- **WHEN** a form picker has the label "What do you want to apply for?"
+- **THEN** that is the legend of the radio buttons
+
+### Requirement: Choices are kept in the URL
+
+Each choice SHALL be sent as a GET query parameter: `_form` for the first form picker, then `_form-1`, `_form-2` and so on for each nested one. The names start with `_`, which a field name made from a label never does, so they can't clash with the fields of the chosen form. The value of a choice SHALL be derived from the option's text. Opening a URL with these parameters SHALL show the same choices, the same nested form pickers and the same form.
+
+#### Scenario: Shared link
+
+- **WHEN** a visitor opens a link with `?_form=parking&_form-1=resident-parking`
+- **THEN** the option "Parking" is checked in the first form picker, the nested form picker is shown with "Resident parking" checked, and what that option points to is shown below
+
+#### Scenario: Chosen form with a field labelled "Form"
+
+- **WHEN** the chosen form has a field labelled "Form", and the visitor fills it in and posts page 1
+- **THEN** the field's value is validated and kept like any other field's, and the choice in the form picker doesn't change
+
+#### Scenario: Unknown value
+
+- **WHEN** a query parameter has a value that matches no option of its form picker
+- **THEN** no option is checked in that form picker and nothing is shown below it
+
+### Requirement: Each option can be chosen
+
+The value of each option SHALL be unique within its form picker. When several options' texts give the same value, every option after the first SHALL get its position in the list added to the value.
+
+#### Scenario: Options with texts that give the same value
+
+- **WHEN** a form picker has the options "Car (private)" first and "Car, private" third, and the visitor chooses "Car, private"
+- **THEN** the URL has `_form=car-private-3`, "Car, private" is checked, and what it points to is shown below
+
+### Requirement: Only configured options can be chosen
+
+A choice SHALL only be followed when it matches an option configured in the form picker at that level. A query parameter SHALL NOT be able to show a form or form picker that the form picker does not offer.
+
+#### Scenario: Value from another form picker
+
+- **WHEN** `_form-1` has a value that is an option of a different form picker than the one shown at that level
+- **THEN** nothing is checked at that level and nothing is shown below it
+
+### Requirement: Nested form pickers
+
+When the chosen option points to a form picker, that form picker's options SHALL be shown below the question, without its title and text. This SHALL repeat for each nested form picker until an option that points to a form is chosen.
+
+#### Scenario: Two levels
+
+- **WHEN** the visitor chooses an option that points to a form picker
+- **THEN** the radio buttons of that form picker are shown directly below, with its label as the legend
+
+#### Scenario: Changing an earlier choice
+
+- **WHEN** the visitor has made choices in two form pickers and changes the choice in the first
+- **THEN** the choice in the second form picker is cleared, and what the new choice points to is shown instead
+
+### Requirement: Limited nesting
+
+Following nested form pickers SHALL stop after 10 levels, so form pickers that point to each other cannot make a request loop forever.
+
+#### Scenario: Form pickers that point to each other
+
+- **WHEN** form picker A has an option that points to form picker B, and B has an option that points to A, and the visitor keeps choosing those options
+- **THEN** at most 10 levels of form pickers are followed, and the page is rendered
+
+### Requirement: First page of the chosen form
+
+When the chosen option points to a form, the first page of that form SHALL be shown below the question, without the page's title and text and without the editor alerts of the form view. The rest of the form SHALL be shown by the form's own content.
+
+#### Scenario: Form chosen
+
+- **WHEN** the visitor chooses an option that points to a form with three pages
+- **THEN** the fields and submit button of page 1 are shown below the question, and no back link is shown
+
+#### Scenario: Valid first page
+
+- **WHEN** the visitor submits a valid page 1 of the chosen form
+- **THEN** the answers are saved and the browser navigates to page 2 on the form's content, replacing the whole web page
+
+#### Scenario: Back from page 2
+
+- **WHEN** the visitor follows the back link on page 2 of the form's content
+- **THEN** page 1 is shown on the form's content, not the form picker
+
+#### Scenario: Form with one page
+
+- **WHEN** the chosen form has one page and no review page, and the visitor submits it valid
+- **THEN** the form is sent and the browser navigates to the success page on the form's content
+
+### Requirement: Errors on the first page
+
+A first page that fails validation or spam prevention SHALL be shown again inside the form picker, with the visitor's choices kept, the submitted values preserved, the error summary and the field errors, and HTTP status 400.
+
+#### Scenario: Required field left empty
+
+- **WHEN** the visitor submits page 1 of the chosen form with a required field empty
+- **THEN** the form picker is shown again with the same choices, and page 1 shows the error for that field, with status 400
+
+#### Scenario: Turnstile rejects the post
+
+- **WHEN** Turnstile rejects the post of page 1 of the chosen form
+- **THEN** page 1 is shown again inside the form picker with the Turnstile failure message
+
+### Requirement: Works without JavaScript
+
+Each form picker SHALL have a submit button, "Choose" in the visitor's language, that applies the choice with a normal page load. On sites that use Turbo, the button SHALL be hidden and a choice SHALL be applied as soon as the visitor makes it. Without Turbo the button SHALL be kept, since applying each change with a full page load would move focus away from a keyboard user stepping through the options with the arrow keys.
+
+#### Scenario: JavaScript disabled
+
+- **WHEN** a visitor without JavaScript checks an option and presses "Choose"
+- **THEN** the page is loaded again with the choice, and what it points to is shown below
+
+#### Scenario: JavaScript enabled, with Turbo
+
+- **WHEN** a visitor with JavaScript on a site with Turbo checks an option
+- **THEN** what the option points to is shown without pressing a button
+
+#### Scenario: JavaScript enabled, without Turbo
+
+- **WHEN** a visitor with JavaScript on a site without Turbo moves through the options with the arrow keys
+- **THEN** the page is not reloaded, and the choice is applied when the visitor presses "Choose"
+
+### Requirement: In-place updates with Turbo
+
+On sites that use Turbo, a choice SHALL only replace what is below that question, so the radio buttons the visitor is using are not rendered again and keep focus. The browser's address SHALL be updated with the choice, so the back button returns to the previous choice. Everything the chosen form needs (scripts and styles) SHALL work in content that Turbo adds this way.
+
+#### Scenario: Choosing with Turbo
+
+- **WHEN** a visitor on a site with Turbo checks an option
+- **THEN** only the content below that question is replaced, focus stays on the radio button, and the URL has the new choice
+
+#### Scenario: Form picker in a fragment
+
+- **WHEN** the form picker part is placed in a fragment, and a visitor on a site with Turbo checks an option
+- **THEN** the content below the question is replaced, as when the part is placed directly on the page
+
+#### Scenario: Turnstile in a form shown after a choice
+
+- **WHEN** the site uses Turnstile and a form is shown below the question after a choice made with Turbo
+- **THEN** the form's Turnstile widget is working
+
+### Requirement: Layout
+
+The form pickers and the chosen form's first page SHALL be laid out as one form, with the same spacing between the questions as between the fields of a form page. The response SHALL NOT be cached (`Cache-Control: private, no-store`).
+
+#### Scenario: Nested form picker and form
+
+- **WHEN** two form pickers and a form's first page are shown, and the default stylesheet is included
+- **THEN** the second form picker and the form's fields are spaced like the fields of one form page
+
+### Requirement: Names shown to editors
+
+The part's display name, description, setting label and help text, and the default label and button text shown to visitors, SHALL be localized in English, Norwegian, Danish, Finnish and Swedish.
+
+#### Scenario: Visitor on a Swedish site
+
+- **WHEN** a form picker without a label is shown on a site in Swedish
+- **THEN** the legend is "Välj formulär" and the button is "Välj"

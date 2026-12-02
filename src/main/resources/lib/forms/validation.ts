@@ -196,7 +196,8 @@ export function maxLengthValidator(
 /**
  * Creates a single-value [Standard Schema](https://standardschema.dev) that fails when the value does
  * not match `props.regexString`. Empty values pass (left to {@link requiredValidator}) and array
- * values never match. On failure it emits one issue at the given `path`.
+ * values never match. A pattern that is not a regular expression is not checked. On failure it
+ * emits one issue at the given `path`.
  *
  * @param path the path set on emitted issues, e.g. `[fieldName]`.
  * @param props the `regexString` (a string or `RegExp`) to test against, and an optional

@@ -9,7 +9,7 @@ import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.
 export type PageForm = {
   frameId: string;
   pageId: string;
-  title: string;
+  title?: string;
   headingLevel: HeadingLevel;
   text?: string;
   fields: Field[];

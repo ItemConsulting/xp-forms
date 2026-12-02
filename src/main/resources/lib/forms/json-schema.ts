@@ -1,7 +1,7 @@
 import { flatMap, forceArray } from "/lib/forms/arrays";
 import { type FormFieldRaw, getName, hasSelectedValue, type Properties } from "/lib/forms/form-utils";
-import { type Content, serviceUrl } from "/lib/xp/portal";
 import { parsePattern } from "/lib/forms/utils";
+import { type Content, serviceUrl } from "/lib/xp/portal";
 import type { Form } from "/site/content-types";
 import type { SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
 

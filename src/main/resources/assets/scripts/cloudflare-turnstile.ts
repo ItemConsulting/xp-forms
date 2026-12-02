@@ -15,6 +15,8 @@ type PendingSubmit = {
 const FIELD_TURNSTILE_RESPONSE = "cf-turnstile-response";
 const SELECTOR_WIDGET = ".cf-turnstile[data-sitekey]";
 const SELECTOR_STATUS = ".forms-turnstile-status";
+// Set once the widget needs the visitor to interact with it, and kept while it is shown. Until then it takes up no space.
+const CLASS_INTERACTIVE = "forms-turnstile--interactive";
 const PENDING_TIMEOUT_MS = 10000;
 
 const pendingSubmits = new WeakMap<HTMLFormElement, PendingSubmit>();
@@ -37,12 +39,19 @@ function renderAll(): void {
 
     const widgetId = window.turnstile.render(el, {
       sitekey: el.dataset.sitekey,
+      // Only show the widget if the visitor has to interact with it
+      appearance: "interaction-only",
       callback: () => submitPending(el.closest("form")),
       "error-callback": () => {
         releasePending(el.closest("form"));
         return false;
       },
-      "before-interactive-callback": () => stopTimeout(el.closest("form")),
+      // The class is kept after the challenge: the widget is still visible (it shows "Success!"), and without it
+      // the widget would be positioned absolutely, on top of the start of the form
+      "before-interactive-callback": () => {
+        el.classList.add(CLASS_INTERACTIVE);
+        stopTimeout(el.closest("form"));
+      },
     });
 
     el.dataset.widgetId = widgetId ?? "";
@@ -89,6 +98,7 @@ function removeAll(): void {
     }
 
     delete el.dataset.widgetId;
+    el.classList.remove(CLASS_INTERACTIVE);
   });
 }
 

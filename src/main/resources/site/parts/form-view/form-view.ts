@@ -25,9 +25,11 @@ import { getUser } from "/lib/xp/auth";
 import { send as sendEvent } from "/lib/xp/event";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
+import { process as processFormPage } from "/site/partials/page-form/page-form";
+import type { HeadingLevel } from "/site/partials/page-form/page-form.freemarker";
 import type { SpamPreventionConfig } from "/site/partials/page-utils/page-utils.freemarker";
 import type { FreemarkerParams, SubmittedValues } from "/site/parts/form-view/form-view.freemarker";
-import { HEADER_KEY_REDIRECT } from "/site/processors/redirect";
+import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/site/processors/redirect";
 
 export type FormEvent<Values extends SubmittedValues> = {
   siteId: string;
@@ -51,25 +53,70 @@ type QueryParams = {
 export function all(req: Request<{ params: QueryParams }>): Response {
   const content = getContent<ContentForm>();
   const part = getComponent<FormViewPart>();
-  const siteConfig = getSiteConfig<XP.SiteConfig>();
-  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
 
   assertIsDefined(content);
   assertIsDefined(part);
+
+  return renderFormView({
+    req,
+    content,
+    part,
+    params: req.params,
+    firstPageNumber: part.config.firstPageNumber,
+    // Parts added before the setting existed have no value, and get the default
+    headingLevel: part.config.headingLevel === "1" ? 1 : 2,
+  });
+}
+
+export type RenderFormViewParams = {
+  req: Request;
+  /** The form to render */
+  content: ContentForm;
+  /** The part that renders the form */
+  part: PartComponent;
+  /** Request params, without params that doesn't belong to the form */
+  params: Partial<QueryParams>;
+  firstPageNumber?: string;
+  /** The heading level of the page titles. Defaults to 2. */
+  headingLevel?: HeadingLevel;
+  /** The id used for the turbo-frame and the fields. Defaults to an id made from the part's path. */
+  partId?: string;
+  /**
+   * The form is shown inside another part (e.g. the form picker). Only the first page is shown (without its
+   * title and text), and the following pages are shown on the form content itself.
+   */
+  embedded?: boolean;
+};
+
+export function renderFormView({
+  req,
+  content,
+  part,
+  params,
+  firstPageNumber,
+  headingLevel = 2,
+  partId = partPathToId(part.path),
+  embedded = false,
+}: RenderFormViewParams): Response {
+  const siteConfig = getSiteConfig<XP.SiteConfig>();
+  const spamPreventionType = siteConfig?.spamPrevention?._selected ?? "honeypot";
+
   assertIsDefined(siteConfig);
 
-  const { page, ...valuesFromUser } = req.params;
+  const { page, ...valuesFromUser } = params;
   const pagesRaw = forceArray(content.data.pages);
   const hasReviewPage = content.data.reviewPage?._selected === "showReviewPage";
   const totalPages = pagesRaw.length + (hasReviewPage ? 1 : 0) + SUCCESS_PAGE_COUNT;
-  const firstPageNumber = parseInt(part.config.firstPageNumber ?? "1", 10);
-  const requestedPageNumber = page === undefined ? firstPageNumber : parseInt(page, 10);
+  const firstPageNumberParsed = parseInt(firstPageNumber ?? "1", 10);
+  const requestedPageNumber = page === undefined ? firstPageNumberParsed : parseInt(page, 10);
   // A page parameter that is not a number gives the first page
-  const currentPageNumber = Math.max(
-    // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
-    isNaN(requestedPageNumber) ? firstPageNumber : requestedPageNumber,
-    RETURN_REVIEW_PAGE,
-  );
+  const currentPageNumber = embedded
+    ? 1
+    : Math.max(
+        // biome-ignore lint/suspicious/noGlobalIsNan: XP's script engine doesn't have "Number.isNaN"
+        isNaN(requestedPageNumber) ? firstPageNumberParsed : requestedPageNumber,
+        RETURN_REVIEW_PAGE,
+      );
   const currentPageIndex = Math.min(currentPageNumber, totalPages) - 1; // zero indexed
   const currentPageRaw = pagesRaw[currentPageIndex];
   const locale = getLocale({ content });
@@ -98,6 +145,9 @@ export function all(req: Request<{ params: QueryParams }>): Response {
       ? formSchema["~standard"].validate(values, { libraryOptions: { locale } })
       : { value: values };
   const errors = issuesToErrors(result.issues);
+
+  // Checked before anything is sent or saved, since it throws in live mode. Only shown to editors when not embedded.
+  const adminErrors = getAdminErrors(req, content, locale, integration);
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
@@ -132,45 +182,53 @@ export function all(req: Request<{ params: QueryParams }>): Response {
     return redirectToPage(content, currentPageNumber + 1);
   }
 
-  const pages = getPages({
-    locale,
-    part,
-    content,
-    values,
-    errors,
-    pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
-    // Parts added before the setting existed have no value, and get the default
-    headingLevel: part.config.headingLevel === "1" ? 1 : 2,
-    spamPreventionConfig: getSpamPreventionConfig(siteConfig),
-  });
+  const spamPreventionConfig = getSpamPreventionConfig(siteConfig);
+  const pages = embedded
+    ? [
+        processFormPage({
+          partId,
+          page: pagesRaw[0],
+          locale,
+          values,
+          errors,
+          content,
+          pageNumber: 1,
+          headingLevel,
+          spamPreventionConfig,
+          embedded,
+        }),
+      ]
+    : getPages({
+        locale,
+        part,
+        content,
+        values,
+        errors,
+        pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
+        headingLevel,
+        spamPreventionConfig,
+      });
+
+  // Any error, also from the spam prevention, must give an error status. Turbo doesn't render a form response with
+  // status 200 (it shows "Form responses must redirect to another location"), so the errors would not be shown.
+  // XP ignores a part's status, so the response processor sets it from the header.
+  const status = Object.keys(errors).length > 0 ? 400 : 200;
 
   return {
-    status: result.issues ? 400 : 200,
+    status,
     headers: {
       "Cache-Control": "private, no-store",
+      ...(status >= 400 ? { [HEADER_KEY_STATUS]: String(status) } : {}),
     },
     body: render<FreemarkerParams>(view, {
       errors,
       pages,
       values,
-      frameId: `${partPathToId(part.path)}-frame`,
-      adminErrors: getAdminErrors(req, content, locale, integration),
+      frameId: `${partId}-frame`,
+      adminErrors: embedded ? undefined : adminErrors,
     }),
     pageContributions: {
-      headEnd: ([] as string[])
-        .concat(
-          createScriptTag(
-            `${TURNSTILE_CLIENT_JS}?render=explicit&amp;onload=xpFormsTurnstileOnload`,
-            spamPreventionType === "turnstile",
-          ),
-        )
-        .concat(
-          createScriptTag(assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }), spamPreventionType === "turnstile"),
-        )
-        .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
-        .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
-        .concat(createStyleTag("styles/main.min.css", siteConfig.includeStyles ?? true))
-        .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot")),
+      headEnd: getFormViewHeadEnd(req, siteConfig),
     },
   };
 }
@@ -272,7 +330,40 @@ function isHuman(req: Request, spamPreventionType: string): boolean {
   return spamPreventionType === "honeypot" ? verifyHoneypot(req) : verifyTurnstile(req);
 }
 
-function createStyleTag(path: string, include: boolean): string[] {
+/**
+ * The scripts and styles the form view needs. Also used by parts that show a form view inside them (e.g. the form
+ * picker), since Turbo doesn't add <head> contributions when it updates a frame.
+ */
+export function getFormViewHeadEnd(req: Request, siteConfig: XP.SiteConfig): string[] {
+  const spamPreventionType = siteConfig.spamPrevention?._selected ?? "honeypot";
+  const includeStyles = siteConfig.includeStyles ?? true;
+
+  return (
+    ([] as string[])
+      .concat(
+        createScriptTag(
+          `${TURNSTILE_CLIENT_JS}?render=explicit&amp;onload=xpFormsTurnstileOnload`,
+          spamPreventionType === "turnstile",
+        ),
+      )
+      .concat(
+        // As a module, it runs only once, even if Turbo adds the script again when it renders a page
+        createScriptTag(
+          assetUrl({ path: "scripts/cloudflare-turnstile.mjs" }),
+          spamPreventionType === "turnstile",
+          "module",
+        ),
+      )
+      // Moves focus to the error summary when it is shown
+      .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
+      .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
+      .concat(createStyleTag("styles/main.min.css", includeStyles))
+      .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot"))
+      .concat(createStyleTag("styles/cloudflare-turnstile.min.css", spamPreventionType === "turnstile"))
+  );
+}
+
+export function createStyleTag(path: string, include: boolean): string[] {
   return include ? [`<link href="${assetUrl({ path })}" rel="stylesheet">`] : [];
 }
 
@@ -280,8 +371,8 @@ function createModuleScriptTag(path: string): string[] {
   return [`<script type="module" src="${path}"></script>`];
 }
 
-function createScriptTag(path: string, include: boolean): string[] {
-  return include ? [`<script src="${path}" async defer></script>`] : [];
+export function createScriptTag(path: string, include: boolean, type?: "module"): string[] {
+  return include ? [`<script src="${path}"${type ? ` type="${type}"` : ""} async defer></script>`] : [];
 }
 
 function getSpamPreventionConfig(siteConfig: XP.SiteConfig | undefined): SpamPreventionConfig {

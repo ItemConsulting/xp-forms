@@ -106,6 +106,17 @@ describe("patternValidator", () => {
     assert.equal(warn.mock.callCount(), 0);
   });
 
+  it("accepts a pattern without slashes around it", () => {
+    const bare = patternValidator(["f"], { regexString: "^[0-9]{4}$", errorMessage: "bad" });
+    assert.deepEqual(run(bare, "1234"), { value: "1234" });
+    assert.deepEqual(run(bare, "123"), { issues: [{ message: "bad", path: ["f"] }] });
+  });
+
+  it("checks the flags of a pattern", () => {
+    const insensitive = patternValidator(["f"], { regexString: "/^[a-z]+$/gi", errorMessage: "bad" });
+    assert.deepEqual(run(insensitive, "ABC"), { value: "ABC" });
+  });
+
   it("accepts a RegExp instance for regexString", () => {
     const re = patternValidator(["f"], { regexString: /^\d+$/, errorMessage: "bad" });
     assert.deepEqual(run(re, "42"), { value: "42" });
@@ -208,15 +219,15 @@ describe("createFormSchema", () => {
   it("composes combined per-field validators (multiple issues for one field)", () => {
     const composed = createFormSchema({
       f: combineValidators([
-        requiredValidator(["f"], { errorMessage: "req" }),
         minLengthValidator(["f"], { minLength: 3, errorMessage: "min" }),
+        patternValidator(["f"], { regexString: "^[0-9]+$", errorMessage: "pattern" }),
       ]),
     });
 
-    assert.deepEqual(runForm(composed, { f: "" }), {
+    assert.deepEqual(runForm(composed, { f: "ab" }), {
       issues: [
-        { message: "req", path: ["f"] },
         { message: "min", path: ["f"] },
+        { message: "pattern", path: ["f"] },
       ],
     });
   });

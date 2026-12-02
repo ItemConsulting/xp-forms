@@ -25,6 +25,11 @@ export type ProcessParams = {
   pageNumber: number;
   headingLevel: HeadingLevel;
   spamPreventionConfig: SpamPreventionConfig;
+  /**
+   * The page is shown inside another part (e.g. the form picker). The page's title and text are hidden,
+   * and submitting it navigates the whole window, so the next page is shown on the form content itself.
+   */
+  embedded?: boolean;
 };
 
 const view = resolve("/site/partials/page-form/page-form.ftlh");
@@ -33,13 +38,15 @@ export function process(params: ProcessParams): string {
   const pageId = `${params.partId}-page-${params.pageNumber}`;
 
   return render<PageForm>(view, {
-    frameId: `${params.partId}-frame`,
+    frameId: params.embedded ? "_top" : `${params.partId}-frame`,
     pageId,
-    title: params.page.title,
+    title: params.embedded ? undefined : params.page.title,
     headingLevel: params.headingLevel,
-    text: processHtml({
-      value: params.page.text ?? "",
-    }),
+    text: params.embedded
+      ? undefined
+      : processHtml({
+          value: params.page.text ?? "",
+        }),
     submitButtonText:
       params.page.submitButtonText ??
       localize({

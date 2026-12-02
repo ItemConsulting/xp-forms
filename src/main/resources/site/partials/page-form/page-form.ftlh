@@ -25,15 +25,17 @@
 
   [@PageUtils.errorSummary errors pageId /]
 
-  <div class="html-area">
-    [#if title?has_content]
-      [#-- The size follows the level, so the titles of all pages look the same.
-         "?c" keeps the digit from being written in the numerals of the content language. --]
-      <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
-    [/#if]
+  [#if title?has_content || text?has_content]
+    <div class="html-area">
+      [#if title?has_content]
+        [#-- The size follows the level, so the titles of all pages look the same.
+           "?c" keeps the digit from being written in the numerals of the content language. --]
+        <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
+      [/#if]
 
-    ${text?no_esc!}
-  </div>
+      ${text!?no_esc!}
+    </div>
+  [/#if]
 
   [#list fields![] as field]
     [#switch field.type]
