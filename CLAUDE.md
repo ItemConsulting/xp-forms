@@ -17,6 +17,9 @@ Server code (controllers and `lib/`) is written as data transformation pipelines
 - **Localize in the template, not in TypeScript.** Don't call `localize` from `/lib/xp/i18n` in controllers. Make
   the string optional in the template's params, and fall back to the phrase in FreeMarker with `!`:
   `${level.label!portal.localize("part.formPickerView.label")}`.
+  The exception is responses that are not rendered with FreeMarker, such as JSON answers from the APIs in `apis/`
+  and messages an integration returns from `post`: there is no template to fall back in, so call `localize` with
+  the form's locale where the response is built.
 - **One job per function.** Split steps like "resolve what the user chose", "render the form" and "build the
   template data" into separate functions, with a named type for the data passed between them.
 - **Don't mutate.** Return new objects and arrays (`{ ...level, next }`, `concat`, `map`, `filter`, `reduce`)
