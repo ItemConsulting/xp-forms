@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type Form = {
   /**
    * Form type
@@ -7,7 +10,7 @@ export type Form = {
   /**
    * Page
    */
-  pages: Array<import("../../form-fragments").FormPageForm>;
+  pages: OneOrMany<import("../../form-fragments/form-page-form").FormPageForm>;
 
   /**
    * Review page
@@ -22,11 +25,12 @@ export type Form = {
         /**
          * Show review page
          */
-        showReviewPage: import("../../form-fragments").FormPageReview;
-      };
+        showReviewPage: import("../../form-fragments/form-page-review").FormPageReview;
+      }
+    | Record<string, never>;
 
   /**
    * Success page
    */
-  successPageSections: import("../../form-fragments").FormPageSuccess;
+  successPageSections: import("../../form-fragments/form-page-success").FormPageSuccess;
 };

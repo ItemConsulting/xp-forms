@@ -21,7 +21,7 @@ declare global {
             /**
              * Cloudflare turnstile
              */
-            turnstile: import("./form-fragments").CloudflareTurnstile;
+            turnstile: import("./form-fragments/cloudflare-turnstile").CloudflareTurnstile;
           }
         | {
             /**
@@ -64,7 +64,8 @@ declare global {
                */
               formSubmissionReceiverEmail: string;
             };
-          };
+          }
+        | Record<string, never>;
     }
   }
 }

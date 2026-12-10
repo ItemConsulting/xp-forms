@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type FormPicker = {
   /**
    * Title
@@ -17,7 +20,7 @@ export type FormPicker = {
   /**
    * Options
    */
-  forms: Array<{
+  forms: OneOrMany<{
     /**
      * Option text
      */

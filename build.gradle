@@ -3,7 +3,7 @@ plugins {
   id "maven-publish"
   id "com.enonic.xp.app"
   id "com.github.node-gradle.node" version "7.1.0"
-  id "no.item.xp.codegen" version "3.0.0-SNAPSHOT"
+  id "no.item.xp.codegen" version "3.0.0"
 }
 
 app {
@@ -43,7 +43,6 @@ repositories {
   mavenCentral()
   xp.enonicRepo()
   maven { url = "https://repo.itemtest.no/releases" }
-  maven { url = "https://repo.itemtest.no/snapshots" }
 }
 
 node {
@@ -70,7 +69,7 @@ tasks.register("dev", NpmTask) {
 
 tasks.register("npmCheck", NpmTask) {
   // check:types reads the types generated from the YAML descriptors
-  dependsOn npmInstall, generateTypeScript
+  dependsOn npmInstall
   args = [
     "run",
     "check"

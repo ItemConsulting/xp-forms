@@ -1,8 +1,11 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type Options = {
   /**
    * Options
    */
-  options: Array<{
+  options: OneOrMany<{
     /**
      * Text
      */

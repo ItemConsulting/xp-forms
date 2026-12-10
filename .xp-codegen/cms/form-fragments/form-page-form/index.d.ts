@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type FormPageForm = {
   /**
    * Title
@@ -12,7 +15,7 @@ export type FormPageForm = {
   /**
    * Field
    */
-  fields: Array<
+  fields: OneOrMany<
     | {
         /**
          * Selected
@@ -22,7 +25,7 @@ export type FormPageForm = {
         /**
          * Input field
          */
-        input: import("..").InputText;
+        input: import("../input-text").InputText;
       }
     | {
         /**
@@ -33,7 +36,7 @@ export type FormPageForm = {
         /**
          * TextArea field
          */
-        textarea: import("..").InputTextArea;
+        textarea: import("../input-text-area").InputTextArea;
       }
     | {
         /**
@@ -44,7 +47,7 @@ export type FormPageForm = {
         /**
          * Radio buttons field
          */
-        radiobuttons: import("..").InputRadiobuttons;
+        radiobuttons: import("../input-radiobuttons").InputRadiobuttons;
       }
     | {
         /**
@@ -55,7 +58,7 @@ export type FormPageForm = {
         /**
          * Select field
          */
-        select: import("..").InputSelect;
+        select: import("../input-select").InputSelect;
       }
     | {
         /**
@@ -66,7 +69,7 @@ export type FormPageForm = {
         /**
          * Checkboxes
          */
-        checkboxes: import("..").InputCheckboxes;
+        checkboxes: import("../input-checkboxes").InputCheckboxes;
       }
     | {
         /**
@@ -77,7 +80,7 @@ export type FormPageForm = {
         /**
          * Hidden field
          */
-        hidden: import("..").InputHidden;
+        hidden: import("../input-hidden").InputHidden;
       }
   >;
 

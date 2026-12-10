@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type InputRadiobuttons = {
   /**
    * Label
@@ -22,7 +25,7 @@ export type InputRadiobuttons = {
   /**
    * Options
    */
-  options: Array<{
+  options: OneOrMany<{
     /**
      * Text
      */

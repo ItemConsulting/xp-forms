@@ -11,8 +11,12 @@ export function processHelpText(helpText: string | undefined): string | undefine
   return helpText ? processHtml({ value: helpText }) : undefined;
 }
 
-export function hasSelectedValue<T extends string>(properties: { _selected: T[] }, value: NoInfer<T>): boolean {
-  return forceArray(properties._selected).indexOf(value) !== -1;
+/** XP stores the options chosen in an option set as one value, an array of them, or nothing when none is chosen */
+export function hasSelectedValue<T extends string>(
+  properties: { _selected?: T | T[] } | undefined,
+  value: NoInfer<T>,
+): boolean {
+  return forceArray(properties?._selected).indexOf(value) !== -1;
 }
 
 export type Option = {

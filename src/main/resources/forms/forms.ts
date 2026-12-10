@@ -18,11 +18,14 @@ export type EmailFormData = FormEvent<{
   [key: string]: string[] | string;
 }>;
 
+/** The form type chosen in the site config, or an empty object when none is chosen */
+type FormType = NonNullable<XP.SiteConfig["formTypes"]>;
+
 export function extensions(req: Request): FormExtensions | FormExtensions[] {
   const locale = getLocaleFromRequest(req);
   const siteConfig = getPortalSiteConfig<XP.SiteConfig>();
 
-  return forceArray(siteConfig?.formTypes)
+  return forceArray<FormType>(siteConfig?.formTypes)
     .map((formType) => {
       switch (formType._selected) {
         case "email":
@@ -86,7 +89,7 @@ export function handleEmailForm(data: EmailFormData): void {
         key: data.siteId,
       });
 
-      const config = find(forceArray(siteConfig?.formTypes), (formType) => {
+      const config = find(forceArray<FormType>(siteConfig?.formTypes), (formType) => {
         return formType._selected === "email";
       })?.email;
 

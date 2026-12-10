@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type InputCheckboxes = {
   /**
    * Label
@@ -22,7 +25,7 @@ export type InputCheckboxes = {
   /**
    * Options
    */
-  options: Array<{
+  options: OneOrMany<{
     /**
      * Text
      */
@@ -41,12 +44,12 @@ export type InputCheckboxes = {
     /**
      * Selected
      */
-    _selected: Array<"validationRequired" | "validationMinItems" | "validationMaxItems">;
+    _selected?: Array<"validationRequired" | "validationMinItems" | "validationMaxItems"> | "validationRequired" | "validationMinItems" | "validationMaxItems";
 
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */
@@ -56,7 +59,7 @@ export type InputCheckboxes = {
     /**
      * Validation: min items
      */
-    validationMinItems: {
+    validationMinItems?: {
       /**
        * Min required
        */
@@ -71,7 +74,7 @@ export type InputCheckboxes = {
     /**
      * Validation: max items
      */
-    validationMaxItems: {
+    validationMaxItems?: {
       /**
        * Max required
        */

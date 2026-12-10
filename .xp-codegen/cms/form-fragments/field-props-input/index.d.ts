@@ -6,12 +6,12 @@ export type FieldPropsInput = {
     /**
      * Selected
      */
-    _selected: Array<"placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern">;
+    _selected?: Array<"placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern"> | "placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern";
 
     /**
      * Placeholder
      */
-    placeholder: {
+    placeholder?: {
       /**
        * Placeholder text
        */
@@ -21,7 +21,7 @@ export type FieldPropsInput = {
     /**
      * Keyboard on mobile
      */
-    inputMode: {
+    inputMode?: {
       /**
        * Keyboard on mobile
        */
@@ -31,7 +31,7 @@ export type FieldPropsInput = {
     /**
      * Autocomplete
      */
-    autocomplete: {
+    autocomplete?: {
       /**
        * Autocomplete
        */
@@ -41,7 +41,7 @@ export type FieldPropsInput = {
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */
@@ -51,7 +51,7 @@ export type FieldPropsInput = {
     /**
      * Validation: Minimum length
      */
-    validationMinLength: {
+    validationMinLength?: {
       /**
        * Minimum length
        */
@@ -66,7 +66,7 @@ export type FieldPropsInput = {
     /**
      * Validation: Maximum length
      */
-    validationMaxLength: {
+    validationMaxLength?: {
       /**
        * Maximum length
        */
@@ -81,7 +81,7 @@ export type FieldPropsInput = {
     /**
      * Validation: Pattern
      */
-    validationPattern: {
+    validationPattern?: {
       /**
        * Regex String
        */

@@ -6,12 +6,12 @@ export type FieldPropsCheckbox = {
     /**
      * Selected
      */
-    _selected: Array<"validationRequired" | "validationMinItems" | "validationMaxItems">;
+    _selected?: Array<"validationRequired" | "validationMinItems" | "validationMaxItems"> | "validationRequired" | "validationMinItems" | "validationMaxItems";
 
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */
@@ -21,7 +21,7 @@ export type FieldPropsCheckbox = {
     /**
      * Validation: min items
      */
-    validationMinItems: {
+    validationMinItems?: {
       /**
        * Min required
        */
@@ -36,7 +36,7 @@ export type FieldPropsCheckbox = {
     /**
      * Validation: max items
      */
-    validationMaxItems: {
+    validationMaxItems?: {
       /**
        * Max required
        */

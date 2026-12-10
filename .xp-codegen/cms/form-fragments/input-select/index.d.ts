@@ -1,3 +1,6 @@
+type OneOrMany<T> = Array<T> | T;
+export {};
+
 export type InputSelect = {
   /**
    * Label
@@ -22,7 +25,7 @@ export type InputSelect = {
   /**
    * Options
    */
-  options: Array<{
+  options: OneOrMany<{
     /**
      * Text
      */
@@ -41,12 +44,12 @@ export type InputSelect = {
     /**
      * Selected
      */
-    _selected: Array<"validationRequired">;
+    _selected?: Array<"validationRequired"> | "validationRequired";
 
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */

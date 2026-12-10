@@ -6,12 +6,12 @@ export type FieldPropsSelect = {
     /**
      * Selected
      */
-    _selected: Array<"validationRequired">;
+    _selected?: Array<"validationRequired"> | "validationRequired";
 
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */

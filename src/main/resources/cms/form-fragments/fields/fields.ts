@@ -7,6 +7,7 @@ import { process as processInputTextArea } from "/cms/form-fragments/input-text-
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import { getName } from "/lib/forms/form-utils";
+import type { ElementOf } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
 import type { Fields as RawFields } from ".";
 import type { Field } from "./fields.freemarker";
@@ -39,7 +40,7 @@ export function getFieldSummaries(rawFields: RawFields, pageId: string): FieldSu
   }, []);
 }
 
-function getRawField(field: RawFields["fields"][number]): { label?: string; name?: string } | undefined {
+function getRawField(field: ElementOf<RawFields["fields"]>): { label?: string; name?: string } | undefined {
   switch (field?._selected) {
     case "input":
       return field.input;
@@ -56,7 +57,7 @@ function getRawField(field: RawFields["fields"][number]): { label?: string; name
   }
 }
 
-function getField(field: RawFields["fields"][number], pageId: string, values: SubmittedValues): Field | undefined {
+function getField(field: ElementOf<RawFields["fields"]>, pageId: string, values: SubmittedValues): Field | undefined {
   switch (field?._selected) {
     case "input":
       return processInputText(field.input, pageId, getFirstValue(values, field.input));

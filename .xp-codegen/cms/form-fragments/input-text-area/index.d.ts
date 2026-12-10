@@ -36,12 +36,12 @@ export type InputTextArea = {
     /**
      * Selected
      */
-    _selected: Array<"placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern">;
+    _selected?: Array<"placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern"> | "placeholder" | "inputMode" | "autocomplete" | "validationRequired" | "validationMinLength" | "validationMaxLength" | "validationPattern";
 
     /**
      * Placeholder
      */
-    placeholder: {
+    placeholder?: {
       /**
        * Placeholder text
        */
@@ -51,7 +51,7 @@ export type InputTextArea = {
     /**
      * Keyboard on mobile
      */
-    inputMode: {
+    inputMode?: {
       /**
        * Keyboard on mobile
        */
@@ -61,7 +61,7 @@ export type InputTextArea = {
     /**
      * Autocomplete
      */
-    autocomplete: {
+    autocomplete?: {
       /**
        * Autocomplete
        */
@@ -71,7 +71,7 @@ export type InputTextArea = {
     /**
      * Validation: Required
      */
-    validationRequired: {
+    validationRequired?: {
       /**
        * Error message
        */
@@ -81,7 +81,7 @@ export type InputTextArea = {
     /**
      * Validation: Minimum length
      */
-    validationMinLength: {
+    validationMinLength?: {
       /**
        * Minimum length
        */
@@ -96,7 +96,7 @@ export type InputTextArea = {
     /**
      * Validation: Maximum length
      */
-    validationMaxLength: {
+    validationMaxLength?: {
       /**
        * Maximum length
        */
@@ -111,7 +111,7 @@ export type InputTextArea = {
     /**
      * Validation: Pattern
      */
-    validationPattern: {
+    validationPattern?: {
       /**
        * Regex String
        */

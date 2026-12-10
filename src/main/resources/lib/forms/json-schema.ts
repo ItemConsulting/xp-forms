@@ -4,11 +4,11 @@ import type { Fields, FormPageForm } from "/cms/form-fragments";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { flatMap, forceArray } from "/lib/forms/arrays";
 import { getName, hasSelectedValue } from "/lib/forms/form-utils";
-import type { PickSelectedValue } from "/lib/forms/types";
+import type { ElementOf, PickSelectedValue } from "/lib/forms/types";
 import { localize } from "/lib/xp/i18n";
 import { apiUrl, type Content } from "/lib/xp/portal";
 
-type RawField = Fields["fields"][number];
+type RawField = ElementOf<Fields["fields"]>;
 
 export type Properties<Type extends Exclude<RawField["_selected"], "hidden">> = PickSelectedValue<
   RawField,
