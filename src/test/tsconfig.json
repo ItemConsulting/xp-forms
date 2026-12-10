@@ -15,6 +15,7 @@
 
     "rootDirs": ["../main/resources", "../../.xp-codegen"],
     "paths": {
+      "@item-enonic-types/lib-forms": ["../../packages/lib-forms/src/index.ts"],
       "/lib/xp/*": ["../../node_modules/@enonic-types/lib-*"],
       "/lib/enonic/*": ["../../node_modules/@enonic-types/lib-*"],
       "/lib/*": ["../main/resources/lib/*", "../../node_modules/@item-enonic-types/lib-*"],

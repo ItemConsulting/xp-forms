@@ -102,3 +102,6 @@ crashlytics-build.properties
 
 *storybook.log
 .env
+
+# The declarations of @item-enonic-types/lib-forms, built when the package is packed
+packages/lib-forms/dist/

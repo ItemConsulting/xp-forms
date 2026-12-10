@@ -31,7 +31,13 @@ public final class IntegrationsMapper
 
     gen.value("id", keyName + ":" +extensionObj.get("id"));
     gen.value("displayName", extensionObj.get("displayName"));
-    gen.value("description", extensionObj.get("description"));
+    Object description = extensionObj.get("description");
+
+    // Left out rather than written as null, so it matches the optional `description` of the public Integration type
+    if (description != null) {
+      gen.value("description", description);
+    }
+
     gen.value("application", keyName);
   }
 }

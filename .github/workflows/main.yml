@@ -54,5 +54,8 @@ jobs:
     permissions:
       contents: write # push the version bump commit and the v<version> tag, create the release
       pull-requests: write # open and update the "Version Packages" PR
+      # Publish @item-enonic-types/lib-forms to npm with trusted publishing (OIDC). npm checks the calling workflow,
+      # so this file, main.yml, is the one registered as its trusted publisher on npmjs.com.
+      id-token: write
     uses: ./.github/workflows/publish.yml
     secrets: inherit

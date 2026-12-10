@@ -5,14 +5,17 @@ on:
   # pre mode)
   workflow_call:
 
-  # Manual escape hatch: re-publish the jar for whatever version main (or next) is on. Use it when the
-  # Gradle step below failed after the release was tagged, since a plain re-run finds nothing
-  # to release.
+  # Manual escape hatch: re-publish the jar and the npm package for whatever version main (or next) is
+  # on. Use it when the Gradle or the npm step below failed after the release was tagged, since a
+  # plain re-run finds nothing to release. What is already published is skipped.
   workflow_dispatch:
 
 permissions:
   contents: write # push the version bump commit and the v<version> tag, create the release
   pull-requests: write # open and update the "Version Packages" PR
+  # Publish @item-enonic-types/lib-forms to npm with trusted publishing (OIDC), which needs it in both
+  # the calling workflow (main.yml) and this one
+  id-token: write
 
 jobs:
   publish:
@@ -49,14 +52,23 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      # npm trusted publishing needs npm 11.5.1 or later. The Node in .nvmrc ships a newer one, and this
+      # fails if a change of Node version ever brings an older one.
+      - name: Check the npm version
+        run: |
+          npm -v
+          node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); process.exit(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))) ? 0 : 1)' "$(npm -v)" ||
+            { echo "::error::npm $(npm -v) is older than 11.5.1, which trusted publishing needs"; exit 1; }
+
       - run: npm ci
 
       # On an ordinary push to main this opens or updates the "Version Packages" PR.
       # Once that PR is merged package.json is already bumped and there are no
-      # changesets left, so this runs `npm run release` instead. The package is
+      # changesets left, so this runs `npm run release` instead. The root package is
       # private, so `changeset publish` publishes nothing to npm: it only creates
       # the v<version> tag (privatePackages.tag in .changeset/config.json), which
-      # the action pushes and makes a GitHub release of.
+      # the action pushes and makes a GitHub release of. The types package,
+      # @item-enonic-types/lib-forms, is published to npm by its own step below.
       - name: Create Release Pull Request or Tag Release
         id: changesets
         if: github.event_name != 'workflow_dispatch'
@@ -66,9 +78,11 @@ jobs:
           publish-script: npm run release
           create-github-releases: true
 
-      # A manual run is a retry for a jar that never went out. If the version on main is already
-      # in the releases repository there is nothing to retry, and publishing would overwrite it.
-      - name: Check that the jar is not already published
+      # A manual run is a retry for a jar or an npm package that never went out. If the version on
+      # main is already in the releases repository, the jar step is skipped, since publishing would
+      # overwrite it, and the run goes on to the npm step.
+      - name: Check whether the jar is already published
+        id: jar
         if: github.event_name == 'workflow_dispatch'
         run: |
           name=$(sed -n 's/^projectName *= *//p' gradle.properties)
@@ -81,20 +95,30 @@ jobs:
           url="https://repo.itemtest.no/releases/no/item/$name/$version/$name-$version.pom"
           status=$(curl -s -o /dev/null -w "%{http_code}" "$url")
           if [ "$status" = "200" ]; then
-            echo "::error::$name $version is already published, refusing to overwrite it"
-            exit 1
+            echo "::notice::$name $version is already published, so the jar is not published again"
+            echo "jar_exists=true" >> "$GITHUB_OUTPUT"
           elif [ "$status" != "404" ]; then
             echo "::error::Unexpected HTTP $status from $url"
             exit 1
           fi
 
-      # Reached when the step above tagged a release, i.e. a "Version Packages"
-      # PR was merged, or when the workflow was started by hand to retry.
+      # Reached when the changesets step tagged a release, i.e. a "Version Packages"
+      # PR was merged, or when the workflow was started by hand to retry a jar that is not there.
       - name: Publish jar to repo.itemtest.no
-        if: github.event_name == 'workflow_dispatch' || steps.changesets.outputs.published == 'true'
+        if: >-
+          ${{ (github.event_name == 'workflow_dispatch' && steps.jar.outputs.jar_exists != 'true') ||
+          steps.changesets.outputs.published == 'true' }}
         run: ./gradlew publishAllPublicationsToItemtestRepositoryRepository
         env:
           # build.gradle declares the repository as `itemtestRepository` with
           # credentials(PasswordCredentials), which reads these two properties.
           ORG_GRADLE_PROJECT_itemtestRepositoryUsername: ${{ secrets.REPOSILITE_USERNAME }}
           ORG_GRADLE_PROJECT_itemtestRepositoryPassword: ${{ secrets.REPOSILITE_PASSWORD }}
+
+      # After the jar, so a failed npm publish leaves the jar published, and a manual run retries it.
+      # The script refuses when the package's version differs from the app's, skips a version that is
+      # already on npm, and passes a prerelease's tag (beta for 1.0.0-beta.3). Authenticates with trusted publishing
+      # (OIDC, see id-token above). See .changeset/publish-lib-forms.mjs.
+      - name: Publish @item-enonic-types/lib-forms to npm
+        if: github.event_name == 'workflow_dispatch' || steps.changesets.outputs.published == 'true'
+        run: node .changeset/publish-lib-forms.mjs

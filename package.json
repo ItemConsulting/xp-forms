@@ -20,17 +20,18 @@
     "check:types": "concurrently -g -r --timings npm:check:types:*",
     "check:types:assets": "npx tsc --noEmit -p src/main/resources/assets/tsconfig.json",
     "check:types:server": "npx tsc --noEmit -p src/main/resources/tsconfig.json",
+    "check:types:lib-forms": "npx tsc -p packages/lib-forms/tsconfig.check.json",
     "check:types:tests": "npx tsc --noEmit -p src/test/tsconfig.json",
     "watch": "concurrently -c auto npm:watch:*",
     "watch:postcss": "npm run build:postcss -- --watch",
     "watch:tsdown": "npm run build:tsdown -- --watch",
     "cov": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./src/test/register.mjs --test --experimental-test-coverage src/test/*.test.mts",
-    "lint": "biome lint src/main/resources",
-    "format": "biome format --write src/main/resources",
+    "lint": "biome lint src/main/resources packages",
+    "format": "biome format --write src/main/resources packages",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./src/test/register.mjs --test src/test/*.test.mts",
     "storybook": "storybook dev -p 6006",
     "release": "changeset publish",
-    "versioning": "changeset version && npm i --package-lock-only && node .changeset/gradle-version.mjs"
+    "versioning": "changeset version && npm i --package-lock-only && node .changeset/gradle-version.mjs && node .changeset/lib-forms-version.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

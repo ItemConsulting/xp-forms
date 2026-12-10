@@ -4,6 +4,7 @@ import com.enonic.xp.portal.PortalRequest;
 import com.enonic.xp.script.serializer.MapGenerator;
 import com.enonic.xp.script.serializer.MapSerializable;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -17,9 +18,12 @@ public final class PortalRequestMapper
 
     private final Map<String, String> headers;
 
+    private final List<String> locales;
+
     /**
-     * With a locale, the request is given as one that accepts only that language. The headers are
-     * copied for it, since a copy of a request shares them with the request it was copied from.
+     * With a locale, the request is given as one that accepts only that language: its
+     * Accept-Language header and its locales name only that language. The headers are copied for
+     * it, since a copy of a request shares them with the request it was copied from.
      */
     public PortalRequestMapper( final PortalRequest request, final Locale locale )
     {
@@ -28,12 +32,14 @@ public final class PortalRequestMapper
         if ( locale == null )
         {
             this.headers = request.getHeaders();
+            this.locales = toLanguageTags( request.getLocales() );
         }
         else
         {
             this.headers = new TreeMap<>( String.CASE_INSENSITIVE_ORDER );
             this.headers.putAll( request.getHeaders() );
             this.headers.put( "Accept-Language", locale.toLanguageTag() );
+            this.locales = List.of( locale.toLanguageTag() );
         }
     }
 
@@ -76,6 +82,21 @@ public final class PortalRequestMapper
         gen.value( "headers", this.headers );
         gen.value( "getHeader", (Function<String, String>) this.headers::get );
         gen.value( "cookies", this.request.getCookies() );
+        serializeLocales( gen );
+    }
+
+    /** The languages the request accepts, as language tags, which `Request.locales` declares */
+    private void serializeLocales( final MapGenerator gen )
+    {
+        gen.array( "locales" );
+        this.locales.forEach( gen::value );
+        gen.end();
+    }
+
+    // A request that was not received over HTTP, such as the empty one used without a current request, has none
+    private static List<String> toLanguageTags( final List<Locale> locales )
+    {
+        return locales == null ? List.of() : locales.stream().map( Locale::toLanguageTag ).toList();
     }
 
     private void serializeBody( final MapGenerator gen )

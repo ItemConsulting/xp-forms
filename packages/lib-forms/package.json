@@ -1,0 +1,26 @@
+{
+  "name": "@item-enonic-types/lib-forms",
+  "version": "1.0.0-beta.2",
+  "description": "TypeScript types for writing a form integration for the Enonic XP forms application",
+  "license": "MIT",
+  "homepage": "https://github.com/ItemConsulting/xp-forms#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ItemConsulting/xp-forms.git",
+    "directory": "packages/lib-forms"
+  },
+  "types": "dist/index.d.ts",
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@enonic-types/core": "^8.0.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

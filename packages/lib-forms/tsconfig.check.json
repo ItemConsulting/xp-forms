@@ -1,0 +1,10 @@
+{
+  // Type-checks the package together with its type tests (*.test-d.ts), without emitting anything.
+  // Sets its own `exclude`, since the inherited one would leave the type tests out.
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist"],
+  "compilerOptions": {
+    "noEmit": true
+  }
+}

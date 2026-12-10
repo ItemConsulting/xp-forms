@@ -47,6 +47,8 @@ public class ExtensionsBean implements ScriptBean {
             .map(ExtensionResult::value)
             .filter(ScriptValue::isObject)
             .flatMap(obj -> executeMemberFunction(obj, "values"))
+            // values() may return undefined (or something that is not an object) to prepopulate nothing
+            .filter(ScriptValue::isObject)
             .map(res -> new MapMapper(res.getMap()))
             .orElse(null);
   }
@@ -55,7 +57,8 @@ public class ExtensionsBean implements ScriptBean {
     ScriptValue func = obj.getMember(functionName);
 
     if (func != null && func.isFunction()) {
-      return Optional.of(func.call());
+      // call() gives null when the function returns undefined or null
+      return Optional.ofNullable(func.call());
     } else {
       return Optional.empty();
     }

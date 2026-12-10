@@ -1,4 +1,7 @@
+import type { SubmittedValues } from "@item-enonic-types/lib-forms";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
+
+export type { SubmittedValue, SubmittedValues } from "@item-enonic-types/lib-forms";
 
 export type FreemarkerParams = {
   frameId: string;
@@ -6,6 +9,3 @@ export type FreemarkerParams = {
   errors: Errors;
   values: SubmittedValues;
 };
-
-export type SubmittedValue = string[] | string | undefined;
-export type SubmittedValues = Record<string, SubmittedValue>;

@@ -1,27 +1,28 @@
-import type { JSONSchema } from "/lib/forms/json-schema";
+import type { Integration, ReferenceSchema } from "@item-enonic-types/lib-forms";
+import type { AssertAssignable } from "/lib/forms/types";
 
-export type Integration = {
+/**
+ * An integration as `IntegrationsMapper` gives it: the public `Integration`, and the key of the application that provides
+ * it. It is sent as it is in the submission event, where only the members of `Integration` are promised. Written out as
+ * its own type, since an intersection with `Integration` would turn a conflicting member into `never` and still fit.
+ */
+export type AppIntegration = {
   id: string;
   displayName: string;
   description?: string;
+  application: string;
 };
 
+export type AppIntegrationFitsIntegration = AssertAssignable<AppIntegration, Integration>;
+
 export type FormType = {
-  integration: Integration;
-  jsonSchema?: JSONSchema;
+  integration: AppIntegration;
+  jsonSchema?: ReferenceSchema;
 };
 
 type FormTypeRaw = {
-  integration: Integration;
-  jsonSchema?: JSONSchema | Record<string, never>;
-};
-
-export type FormExtensions = {
-  id: string;
-  displayName: string;
-  description?: string;
-  jsonSchema?: JSONSchema;
-  values?: () => Record<string, unknown> | undefined;
+  integration: AppIntegration;
+  jsonSchema?: ReferenceSchema | Record<string, never>;
 };
 
 /*
@@ -31,12 +32,12 @@ export type FormExtensions = {
 */
 
 const extensionsBean = __.newBean<{
-  getIntegrations(formId: string | null): Integration[];
+  getIntegrations(formId: string | null): AppIntegration[];
   getPrepopulationValues(id: string, formId: string | null): Record<string, unknown> | undefined;
   getFormType(id: string, formId: string | null): FormTypeRaw | null;
 }>("no.item.forms.ExtensionsBean");
 
-export function getIntegrations(formId?: string): Integration[] {
+export function getIntegrations(formId?: string): AppIntegration[] {
   return __.toNativeObject(extensionsBean.getIntegrations(formId ?? null));
 }
 
@@ -54,7 +55,7 @@ export function getFormType(id: string | undefined, formId: string): FormType | 
         // A form type that expects nothing gives an empty schema
         jsonSchema:
           formType.jsonSchema && Object.keys(formType.jsonSchema).length > 0
-            ? (formType.jsonSchema as JSONSchema)
+            ? (formType.jsonSchema as ReferenceSchema)
             : undefined,
       }
     : undefined;

@@ -34,6 +34,7 @@
     // A series of entries which re-map imports to lookup locations relative
     // to the baseUrl if set, or to the tsconfig file itself otherwise.
     "paths": {
+      "@item-enonic-types/lib-forms": ["../../../packages/lib-forms/src/index.ts"],
       "/lib/xp/*": ["../../../node_modules/@enonic-types/lib-*"],
       "/lib/enonic/*": ["../../../node_modules/@enonic-types/lib-*"],
       "/lib/*": ["../../../src/main/resources/lib/*", "../../../node_modules/@item-enonic-types/lib-*"],

@@ -1,10 +1,11 @@
+import type { FormField } from "@item-enonic-types/lib-forms";
 import type { JSONSchema as Standard } from "json-schema-typed/draft-2020-12";
 import type { Form } from "/cms/content-types";
 import type { Fields, FormPageForm } from "/cms/form-fragments";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { flatMap, forceArray } from "/lib/forms/arrays";
 import { getName, hasSelectedValue } from "/lib/forms/form-utils";
-import type { ElementOf, PickSelectedValue } from "/lib/forms/types";
+import type { AssertAssignable, ElementOf, PickSelectedValue } from "/lib/forms/types";
 import { localize } from "/lib/xp/i18n";
 import { apiUrl, type Content } from "/lib/xp/portal";
 
@@ -116,6 +117,9 @@ export type FormFieldNormalized =
       description?: string;
       properties: Record<string, unknown>;
     };
+
+// The fields are sent in the submission event, as the public `FormField` (whose `properties` are not part of the contract)
+export type FormFieldNormalizedFitsFormField = AssertAssignable<FormFieldNormalized, FormField>;
 
 /** A pattern as an editor wrote it, split into the regular expression and the flags after it */
 export type ParsedPattern = {

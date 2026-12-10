@@ -1,0 +1,156 @@
+/*
+  Type tests for the scenarios in openspec/specs/integration-types/spec.md that "compile" or "do not compile".
+  Each `@ts-expect-error` marks a line that must not compile: if it compiles, the directive itself fails the check.
+  Nothing here is run or published.
+*/
+import type { Request } from "@enonic-types/core";
+import { listener } from "@enonic-types/lib-event";
+import type { Extensions, FormEvent, FormExtensions, ReferenceSchema } from "./index";
+
+/* Typing the integration definition */
+
+// Valid definition compiles
+export const valid: Extensions = () => ({ id: "email", displayName: "Email", values: () => ({ name: "Ola" }) });
+
+// Missing display name
+// @ts-expect-error: `displayName` is required
+export const missingDisplayName: FormExtensions = { id: "email" };
+
+// @ts-expect-error: `displayName` is required
+export const missingDisplayNameReturned: Extensions = () => ({ id: "email" });
+
+// Misspelled member, on a typed constant
+export const misspelledConstant: FormExtensions = {
+  id: "email",
+  displayName: "Email",
+  // @ts-expect-error: the member is `values`
+  value: () => ({ name: "Ola" }),
+};
+
+// Misspelled member, with `satisfies`
+export const misspelledSatisfies: Extensions = () =>
+  ({
+    id: "email",
+    displayName: "Email",
+    // @ts-expect-error: the member is `values`
+    value: () => ({ name: "Ola" }),
+  }) satisfies FormExtensions;
+
+// Several definitions
+export const several: Extensions = (_req: Request) => [
+  { id: "email", displayName: "Email" },
+  { id: "api", displayName: "API" },
+];
+
+/* Typing the reference schema */
+
+// Schema of the email integration
+export const emailSchema: ReferenceSchema = {
+  $schema: "https://json-schema.org/draft/2020-12/schema",
+  title: "Contact email",
+  type: "object",
+  properties: {
+    name: { type: "string", description: "Name", minLength: 3 },
+    email: { type: "string", description: "Email" },
+    subject: { type: "string", description: "Subject" },
+  },
+  required: ["name", "email", "subject"],
+};
+
+// Unsupported keyword
+export const unsupportedKeyword: ReferenceSchema = {
+  type: "object",
+  properties: {
+    // @ts-expect-error: `format` is not a keyword of the reference schema
+    email: { type: "string", format: "email" },
+  },
+};
+
+// Keyword the reference check ignores
+export const errorMessages: ReferenceSchema = {
+  type: "object",
+  properties: {
+    // @ts-expect-error: `errorMessages` is the forms application's own keyword for its pages, not the reference schema's
+    name: { type: "string", errorMessages: { required: "Fill in your name" } },
+  },
+};
+
+export const enumKeyword: ReferenceSchema = {
+  type: "object",
+  properties: {
+    // @ts-expect-error: the reference check ignores `enum`
+    fruit: { type: "string", enum: ["pear", "banana"] },
+  },
+};
+
+// Wrong schema dialect
+export const draft07: ReferenceSchema = {
+  // @ts-expect-error: only draft 2020-12
+  $schema: "http://json-schema.org/draft-07/schema#",
+  type: "object",
+  properties: {},
+};
+
+// A validation keyword of arrays on a string property
+export const minItemsOnString: ReferenceSchema = {
+  type: "object",
+  properties: {
+    // @ts-expect-error: `minItems` belongs to array properties
+    name: { type: "string", minItems: 1 },
+  },
+};
+
+/* Typing the submission event */
+
+// Listener typed with the package
+listener<FormEvent>({
+  type: "custom.form.submit",
+  localOnly: true,
+  callback: (event) => {
+    const { data } = event;
+    const email: string[] | string | undefined = data.values.email;
+    const formId: string = data.formId;
+    const fieldName: string = data.fields[0].name;
+
+    return [email, formId, fieldName];
+  },
+});
+
+// Integration names its fields
+listener<FormEvent<{ email: string; subject: string }>>({
+  type: "custom.form.submit",
+  localOnly: true,
+  callback: (event) => {
+    const email: string = event.data.values.email;
+    // @ts-expect-error: the integration expects no `phone`
+    const phone = event.data.values.phone;
+
+    return [email, phone];
+  },
+});
+
+// Integration names its fields with an interface, which has no index signature
+interface ContactValues {
+  email: string;
+  topics: string[];
+  phone?: string;
+}
+
+listener<FormEvent<ContactValues>>({
+  type: "custom.form.submit",
+  localOnly: true,
+  callback: (event) => {
+    const topics: string[] = event.data.values.topics;
+    const phone: string | undefined = event.data.values.phone;
+
+    return [topics, phone];
+  },
+});
+
+// A member that a form cannot submit
+interface CountValues {
+  count: number;
+}
+
+// @ts-expect-error: a submitted value is a string or a list of strings
+export type CountEvent = FormEvent<CountValues>;

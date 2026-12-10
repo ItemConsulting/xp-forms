@@ -22,7 +22,7 @@ import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
 
-export type { FormEvent } from "/lib/forms/submission";
+export type { FormEvent } from "@item-enonic-types/lib-forms";
 
 type FormViewPart = PartComponent<"no.item.forms:form-view", FormView>;
 

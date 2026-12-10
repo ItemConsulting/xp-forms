@@ -1,25 +1,16 @@
 import type { Request } from "@enonic-types/core";
+import type { FormEvent } from "@item-enonic-types/lib-forms";
 import type { FormPageForm } from "/cms/form-fragments";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import type { ContentForm } from "/lib/forms/contents";
-import type { Integration } from "/lib/forms/extensions";
-import { type FormFieldNormalized, getPageJsonSchema, normalizeFields, resolveValues } from "/lib/forms/json-schema";
+import type { AppIntegration } from "/lib/forms/extensions";
+import { getPageJsonSchema, normalizeFields, resolveValues } from "/lib/forms/json-schema";
 import { assertIsDefined } from "/lib/forms/utils";
 import { validate } from "/lib/forms/validation";
 import { getUser } from "/lib/xp/auth";
 import { send as sendEvent } from "/lib/xp/event";
 import type { Site } from "/lib/xp/portal";
-
-export type FormEvent<Values extends SubmittedValues> = {
-  siteId: string;
-  formId: string;
-  branch: string | undefined;
-  integration?: Integration;
-  fields: FormFieldNormalized[];
-  values: Values;
-  userKey?: string;
-};
 
 /**
  * Validates the values against the JSON Schema of each of the given pages, and returns the errors keyed
@@ -46,7 +37,7 @@ export function sendFormEvent(
   site: Site<unknown> | null,
   content: ContentForm,
   values: SubmittedValues,
-  integration: Integration | undefined,
+  integration: AppIntegration | undefined,
 ): void {
   assertIsDefined(site, "site");
 

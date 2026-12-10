@@ -35,35 +35,47 @@ fields must be configured in the site config for the xp-forms app:
 
 ### Listening for form submissions
 
-You can add an event listener to your applications _main.ts_ file to handle form submissions. 
+You can add an event listener to your applications _main.ts_ file to handle form submissions. Type the event data with
+`FormEvent` from [`@item-enonic-types/lib-forms`](packages/lib-forms/README.md) (`npm install --save-dev
+@item-enonic-types/lib-forms`), and name the fields your form type expects with its type parameter.
 
 ```typescript
+import type { FormEvent } from "@item-enonic-types/lib-forms";
 import { listener } from "/lib/xp/event";
 
-type CustomFormSubmitEvent = {
-  data: {
-    formId: string;
-    values: Record<string, string | string[]>;
-  };
+type EmailValues = {
+  name: string;
+  email: string;
+  subject: string;
 };
 
-listener<CustomFormSubmitEvent>({
+listener<FormEvent<EmailValues>>({
   type: "custom.form.submit",
   callback: (event) => {
+    // Act only on forms sent to your own form type
+    if (event.data.integration?.id !== `${app.name}:email`) {
+      return;
+    }
+
     // send email or do something else with `event.data.values`
   },
   localOnly: true,
 });
 ```
+
 ### Registering a form type
 
 By registering a JSON-schema that you expect the form to conform to you can help the editor remember which fields are
 necessary to include in the form. 
 
-In your application create a file _forms/forms.ts_ that exports the `extensions` function.
+In your application create a file _forms/forms.ts_ that exports the `extensions` function. Type it with `Extensions`
+from [`@item-enonic-types/lib-forms`](packages/lib-forms/README.md), and annotate each form type it returns with
+`satisfies FormExtensions`, so a misspelled member does not compile.
 
-```javascript
-const EMAIL_FORM_RESULT_SCHEMA = {
+```typescript
+import type { Extensions, FormExtensions, ReferenceSchema } from "@item-enonic-types/lib-forms";
+
+const EMAIL_FORM_RESULT_SCHEMA: ReferenceSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "Contact email",
   type: "object",
@@ -85,8 +97,8 @@ const EMAIL_FORM_RESULT_SCHEMA = {
   required: ["name", "email", "subject"],
 };
 
-export function extensions(req) {
-  return {
+export const extensions: Extensions = () =>
+  ({
     id: "email",
     displayName: "My API-backed form type",
     description: "This is a form where the data will be sent to an API, and it needs a specific shape.",
@@ -94,11 +106,10 @@ export function extensions(req) {
     values: () => {
       // You can use the http-client to fetch data from an API here and return it to be used in the form
       return {
-        email: "this.is@my.email"
+        email: "this.is@my.email",
       };
-    }
-  };
-}
+    },
+  }) satisfies FormExtensions;
 ```
 
 ## Headless frontends

@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["src/main/resources/**/*.ts"]
+    "includes": ["src/main/resources/**/*.ts", "packages/**/*.ts", "!packages/**/dist"]
   },
   "formatter": {
     "enabled": true,
@@ -22,6 +22,9 @@
       "preset": "recommended",
       "performance": {
         "noAccumulatingSpread": "off"
+      },
+      "style": {
+        "useImportType": "error"
       }
     }
   },

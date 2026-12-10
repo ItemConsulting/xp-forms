@@ -1,0 +1,166 @@
+import type { Request } from "@enonic-types/core";
+
+/**
+ * The `extensions` function an application exports from its _forms/forms.ts_ to register form integrations.
+ *
+ * It gets the current request, and runs in the context of the current site with the providing application as the
+ * current application, so it can read its own site config and localize its texts. It can return different
+ * integrations for different sites.
+ *
+ * TypeScript does not check the object a function returns for members it does not know, so annotate each returned
+ * definition with `satisfies FormExtensions` to catch a misspelled member:
+ *
+ * ```ts
+ * export const extensions: Extensions = (req) => ({
+ *   id: "email",
+ *   displayName: "Email",
+ * }) satisfies FormExtensions;
+ * ```
+ */
+export type Extensions = (req: Request) => FormExtensions | FormExtensions[];
+
+/** An integration definition, one of the form types an editor can choose for a form. */
+export type FormExtensions = {
+  /**
+   * Unique within the application. The forms application identifies the integration by its full id,
+   * `<application key>:<id>`, which is stored on the form and included in the submission event.
+   */
+  id: string;
+
+  /** The name of the integration in the "Form type" selector */
+  displayName: string;
+
+  /** Shown with the integration in the "Form type" selector */
+  description?: string;
+
+  /**
+   * The reference schema: what the integration expects of a form's submitted values. A form using the integration is
+   * checked against it when it is saved, so the editor is told about a missing or wrongly configured field.
+   */
+  jsonSchema?: ReferenceSchema;
+
+  /**
+   * Prepopulation: the initial values of the fields of a form using the integration, keyed by field name. Values the
+   * user has entered take precedence.
+   */
+  values?: () => Record<string, unknown> | undefined;
+};
+
+/** The integration a form is sent to, as the forms application names it in the submission event. */
+export type Integration = {
+  /** The full id, `<application key>:<id>` */
+  id: string;
+  displayName: string;
+  description?: string;
+};
+
+/**
+ * A reference schema: a JSON Schema (draft 2020-12) of type `object` describing the submitted values of a form.
+ *
+ * Each property key is the name of a form field. When a form using the integration is saved, it is checked for:
+ *
+ * - a field with the name of each property,
+ * - the fields named in `required` being required,
+ * - a validation rule of each kind a property names (`minLength`, `maxLength`, `minItems`, `maxItems`, `pattern`) on
+ *   its field. Only the kind is checked: the editor sets the value.
+ *
+ * A property's `type` is not compared with its field's type, so a text input satisfies `type: "array"`. Keywords the
+ * check would ignore entirely, such as `format` or `enum`, do not compile.
+ */
+export type ReferenceSchema = {
+  $schema?: "https://json-schema.org/draft/2020-12/schema";
+  /** Documents the schema. Not checked. */
+  title?: string;
+  /** Documents the schema. Not checked. */
+  description?: string;
+  type: "object";
+  /** The fields the form is expected to have, keyed by field name */
+  properties: Record<string, ReferenceProperty>;
+  /** The names of the fields the form is expected to make required */
+  required?: string[];
+};
+
+/**
+ * A field in a reference schema: a string, or an array of strings for a multiple-choice field.
+ *
+ * `type` and `items` say what the integration expects, but are not compared with the form's field. Each validation
+ * keyword asks for a validation rule of that kind on the field, whatever its value.
+ */
+export type ReferenceProperty =
+  | {
+      type: "string";
+      /** Documents the field. Not checked. */
+      title?: string;
+      /** Documents the field. Not checked. */
+      description?: string;
+      minLength?: number;
+      maxLength?: number;
+      pattern?: string;
+    }
+  | {
+      type: "array";
+      /** Documents the field. Not checked. */
+      title?: string;
+      /** Documents the field. Not checked. */
+      description?: string;
+      items: { type: "string" };
+      minItems?: number;
+      maxItems?: number;
+    };
+
+/** A submitted value: a list for a multiple-choice field, otherwise a string */
+export type SubmittedValue = string[] | string | undefined;
+
+/** The submitted values of a form, keyed by field name */
+export type SubmittedValues = Record<string, SubmittedValue>;
+
+/** The kind of a form field */
+export type FormFieldType = "input" | "textarea" | "select" | "checkboxes" | "radiobuttons" | "hidden";
+
+/** A field of the submitted form, as defined by the editor */
+export type FormField = {
+  type: FormFieldType;
+  /** The name the field's value is submitted with */
+  name: string;
+  /** The field's label. A hidden field has none. */
+  description?: string;
+  /** The options of a select, checkboxes or radio buttons field: the text the user saw, keyed by value */
+  options?: Record<string, string>;
+};
+
+/**
+ * The data of the submission event an application listens for in its _main.ts_:
+ *
+ * ```ts
+ * import { listener } from "/lib/xp/event";
+ *
+ * listener<FormEvent>({
+ *   type: "custom.form.submit" satisfies FormSubmitEventType,
+ *   localOnly: true,
+ *   callback: (event) => {
+ *     // act only on the application's own integrations, by `event.data.integration?.id`
+ *   },
+ * });
+ * ```
+ *
+ * Name the fields the integration expects with `Values`, such as `FormEvent<{ email: string; subject: string }>`.
+ * `Values` can be a type alias or an interface, with each member a {@link SubmittedValue}.
+ */
+export type FormEvent<Values extends { [Name in keyof Values]: SubmittedValue } = SubmittedValues> = {
+  siteId: string;
+  /** The id of the form content */
+  formId: string;
+  /** The branch the form was submitted in */
+  branch?: string;
+  /** The key of the logged-in user who submitted the form, if any */
+  userKey?: string;
+  /** The integration the form is sent to, if it has one */
+  integration?: Integration;
+  /** The fields of the form, from every page */
+  fields: FormField[];
+  /** The submitted values keyed by field name, with the value of each option replaced by the text the user saw */
+  values: Values;
+};
+
+/** The type of the submission event, as a listener names it */
+export type FormSubmitEventType = "custom.form.submit";

@@ -1,7 +1,7 @@
-import type { Request } from "@enonic-types/core";
+import type { Extensions, FormExtensions } from "@item-enonic-types/lib-forms";
+import type { FormEvent } from "/cms/parts/form-view/form-view";
 import { find, forceArray } from "/lib/forms/arrays";
 import { findRepoThatContainsContentWithId, runAsAdmin } from "/lib/forms/contexts";
-import type { FormExtensions } from "/lib/forms/extensions";
 import { getLocaleFromRequest } from "/lib/forms/locale";
 import { assertIsDefined, notNullOrUndefined, toEmailAddress } from "/lib/forms/utils";
 import { getUser } from "/lib/xp/auth";
@@ -9,7 +9,6 @@ import { getSiteConfig } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
 import { send as sendEmail } from "/lib/xp/mail";
 import { getSiteConfig as getPortalSiteConfig } from "/lib/xp/portal";
-import type { FormEvent } from "/cms/parts/form-view/form-view";
 
 export type EmailFormData = FormEvent<{
   email: string;
@@ -21,7 +20,7 @@ export type EmailFormData = FormEvent<{
 /** The form type chosen in the site config, or an empty object when none is chosen */
 type FormType = NonNullable<XP.SiteConfig["formTypes"]>;
 
-export function extensions(req: Request): FormExtensions | FormExtensions[] {
+export const extensions: Extensions = (req) => {
   const locale = getLocaleFromRequest(req);
   const siteConfig = getPortalSiteConfig<XP.SiteConfig>();
 
@@ -36,7 +35,7 @@ export function extensions(req: Request): FormExtensions | FormExtensions[] {
       }
     })
     .filter(notNullOrUndefined);
-}
+};
 
 function createEmailExtension(locale: string): FormExtensions {
   return {
