@@ -13,9 +13,9 @@ const meta: Meta<InputRadioButtons> = {
         [@RadioButtons.render field={
         "type": "radiobuttons",
         "id": "input-1",
-        "label": label,
+        "label": label!,
         "name": "fruit",
-        "helpText": helpText,
+        "helpText": helpText!,
         "options": options,
         "required": required
         } errors=errorText?has_content?then({ "fruit": [errorText] }, {}) /]
@@ -47,6 +47,23 @@ export const radiobuttons: StoryObj<InputRadioButtons> = {
       },
     ],
     required: false,
+  },
+};
+
+/** A form picker saved before its label was required has no label, and its radio buttons no legend */
+export const withoutLabel: StoryObj<InputRadioButtons> = {
+  args: {
+    options: [
+      {
+        text: "Pære",
+        value: "pear",
+      },
+      {
+        text: "Banan",
+        value: "banana",
+      },
+    ],
+    required: true,
   },
 };
 

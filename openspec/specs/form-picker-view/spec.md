@@ -51,12 +51,12 @@ The first form picker shown SHALL show its title as a heading of the level chose
 
 ### Requirement: Options as radio buttons
 
-A form picker's options SHALL be shown as one required group of radio buttons, with the form picker's label as its legend, or "Choose form" in the visitor's language when it has none. Options without a text or a target SHALL NOT be shown. An option whose target is not a form or a form picker that exists on the branch being shown and can be read (not published yet, unpublished, archived or deleted) SHALL NOT be shown either.
+A form picker's options SHALL be shown as one required group of radio buttons, with the form picker's label as its legend. There SHALL be no default label: a form picker without a label SHALL show its radio buttons without a legend. Options without a text or a target SHALL NOT be shown. An option whose target is not a form or a form picker that exists on the branch being shown and can be read (not published yet, unpublished, archived or deleted) SHALL NOT be shown either.
 
 #### Scenario: Default label
 
-- **WHEN** a form picker without a label is shown in Norwegian
-- **THEN** the legend of the radio buttons is "Velg skjema"
+- **WHEN** a form picker saved before the label was required, and without a label, is shown in Norwegian
+- **THEN** there is no default: its radio buttons are shown without a legend, and "Velg skjema" is not shown
 
 #### Scenario: Editor's label
 
@@ -240,12 +240,12 @@ The form pickers and the chosen form's first page SHALL be laid out as one form,
 
 ### Requirement: Names shown to editors
 
-The part's display name, description, the labels, help texts and options of its settings, and the default label and button text shown to visitors, SHALL be localized in English, Norwegian, Danish, Finnish and Swedish.
+The part's display name, description, the labels, help texts and options of its settings, and the button text shown to visitors, SHALL be localized in English, Norwegian, Danish, Finnish and Swedish.
 
 #### Scenario: Visitor on a Swedish site
 
-- **WHEN** a form picker without a label is shown on a site in Swedish
-- **THEN** the legend is "Välj formulär" and the button is "Välj"
+- **WHEN** a form picker is shown on a site in Swedish
+- **THEN** the button is "Välj"
 
 #### Scenario: Editor in Norwegian
 
@@ -289,3 +289,12 @@ The title of the first form picker SHALL have a visual size that follows the cho
 
 - **WHEN** the setting is h1
 - **THEN** the title is a `ds-heading` element with `data-size="xl"`
+
+### Requirement: Radio group without a legend for form pickers saved without a label
+
+A form picker saved before its label was required, and without a label, SHALL be shown with a radio group that has no legend. This is a stated exception to "every group a legend" in `form-design-principles` ("Principles specified elsewhere"): no text is invented for a missing question, and the content gets a label the next time it is edited, since it can no longer be saved as valid without one.
+
+#### Scenario: Old form picker without a label
+
+- **WHEN** a form picker saved without a label before this change is shown
+- **THEN** its radio group has no `<legend>` element

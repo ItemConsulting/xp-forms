@@ -9,7 +9,10 @@
     [#if field.required!false]aria-required="true"[/#if]
     [#if ariaDescribedBy?has_content]aria-describedby="${ariaDescribedBy}"[/#if]>
 
-    <legend class="ds-label">${field.label}</legend>
+    [#-- Form fields always have a label. A form picker saved before its label was required may have none. --]
+    [#if field.label?has_content]
+      <legend class="ds-label">${field.label}</legend>
+    [/#if]
 
     [#if field.helpText?has_content]
       [#-- A <div>, since the help text is rich text that consists of paragraphs of its own --]

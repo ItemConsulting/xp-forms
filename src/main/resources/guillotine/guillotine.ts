@@ -491,13 +491,6 @@ export function extensions(graphQL: GraphQL): Extensions {
         });
       },
       [OBJECT_TYPE_FORM_PICKER_DATA]: (params) => {
-        params.modifyFields({
-          // The legend of the radio buttons. "Choose form", in the form picker's language, when the
-          // editor gave none.
-          label: {
-            type: graphQL.nonNull(graphQL.GraphQLString),
-          },
-        });
         params.addFields({
           // The text of the button that applies the choice when the page has no JavaScript, such as
           // "Choose", in the form picker's language
@@ -582,8 +575,6 @@ export function extensions(graphQL: GraphQL): Extensions {
         reachableForms: (env: Env<ContentFormPicker>) => getReachable(env.source, lookupPickerContent).forms,
       },
       [OBJECT_TYPE_FORM_PICKER_DATA]: {
-        label: (env: Env<ContentFormPicker["data"]>) =>
-          env.source.label ?? localize({ key: "part.formPickerView.label", locale: getFormLocale(env) }),
         submitButtonText: (env: Env<ContentFormPicker["data"]>) =>
           localize({ key: "part.formPickerView.submit", locale: getFormLocale(env) }),
         forms: (env: Env<ContentFormPicker["data"]>): FormPickerOptionSource[] =>

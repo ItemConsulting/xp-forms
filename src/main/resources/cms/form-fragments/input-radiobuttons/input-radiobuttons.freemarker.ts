@@ -1,7 +1,7 @@
 export type InputRadioButtons = {
   type: "radiobuttons";
   id: string;
-  label: string;
+  label?: string;
   name: string;
   helpText?: string;
   value?: string;

@@ -13,8 +13,7 @@ export type PickerLevel = {
   frameId: string;
   /** What was chosen in the form pickers above, so it is sent along when the choice in this one changes */
   hiddenValues: HiddenValue[];
-  /** The label defaults to the phrase "part.formPickerView.label" */
-  field: Omit<InputRadioButtons, "label"> & { label?: string };
+  field: InputRadioButtons;
   next?: PickerLevel;
   formView?: string;
 };

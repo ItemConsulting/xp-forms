@@ -24,7 +24,7 @@
         <input type="hidden" name="${hiddenValue.name}" value="${hiddenValue.value}">
       [/#list]
 
-      [@RadioButtons.render level.field + { "label": level.field.label!portal.localize("part.formPickerView.label") } /]
+      [@RadioButtons.render level.field /]
 
       <button type="submit" class="ds-button">
         ${portal.localize("part.formPickerView.submit")}

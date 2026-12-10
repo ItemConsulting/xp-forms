@@ -16,7 +16,7 @@ Server code (controllers and `lib/`) is written as data transformation pipelines
   once, and pass the values on.
 - **Localize in the template, not in TypeScript.** Don't call `localize` from `/lib/xp/i18n` in controllers. Make
   the string optional in the template's params, and fall back to the phrase in FreeMarker with `!`:
-  `${level.label!portal.localize("part.formPickerView.label")}`.
+  `${submitButtonText!portal.localize("part.formView.submit")}`.
   The exception is responses that are not rendered with FreeMarker, such as JSON answers from the APIs in `apis/`
   and messages an integration returns from `post`: there is no template to fall back in, so call `localize` with
   the form's locale where the response is built.

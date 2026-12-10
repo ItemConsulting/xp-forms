@@ -15,7 +15,7 @@ export type FormPicker = {
   /**
    * Label for the options
    */
-  label?: string;
+  label: string;
 
   /**
    * Options
