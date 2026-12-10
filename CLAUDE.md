@@ -31,3 +31,17 @@ Server code (controllers and `lib/`) is written as data transformation pipelines
 
 The server runs on Nashorn (ES5), so stick to ES5 runtime APIs in these pipelines: no `Object.assign`, `Promise`,
 `Array.prototype.find` or `flatMap`. Use the helpers in `/lib/forms/arrays` (`find`, `first`, `forceArray`).
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues for `ItemConsulting/xp-forms`, using the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Uses the five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
