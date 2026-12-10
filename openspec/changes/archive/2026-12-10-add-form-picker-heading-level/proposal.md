@@ -25,7 +25,7 @@ The `form-view` part lets the editor choose whether its page titles are `h1` or 
 ## Impact
 
 - `cms/parts/form-picker-view/form-picker-view.yaml`: the new `headingLevel` radio button setting.
-- `cms/parts/form-picker-view/form-picker-view.ts` and `form-picker-view.freemarker.ts`: the level is read from the part config and passed to the template as `headingLevel` beside `picker`; a small shared parser in `lib/forms/` is also used by `form-view.ts`.
+- `cms/parts/form-picker-view/form-picker-view.ts` and `form-picker-view.freemarker.ts`: the level is read from the part config, with the same expression as `form-view.ts`, and passed to the template as `headingLevelInt` beside `picker`. `form-view` is not changed.
 - `cms/parts/form-picker-view/form-picker-view.ftlh`: the title's element and `data-size` follow the level.
 - `form-picker-view.stories.ts`: a story with an `h1` title.
 - `i18n/phrases*.properties` (six files): the setting's texts.

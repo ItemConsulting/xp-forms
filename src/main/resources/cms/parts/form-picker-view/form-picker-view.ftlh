@@ -1,4 +1,5 @@
 [#-- @ftlvariable name="picker" type="java.util.Map" --]
+[#-- @ftlvariable name="headingLevelInt" type="Integer" --]
 
 [#import "../../form-fragments/input-radiobuttons/input-radiobuttons.ftlh" as RadioButtons]
 
@@ -10,7 +11,7 @@
   [#if level.title?has_content || level.text?has_content]
     <div class="html-area">
       [#if level.title?has_content]
-        <h2 class="ds-heading" data-size="md">${level.title}</h2>
+        <h${headingLevelInt?c} class="ds-heading" data-size="${(headingLevelInt == 1)?then("xl", "md")}">${level.title}</h${headingLevelInt?c}>
       [/#if]
 
       ${level.text!?no_esc!}

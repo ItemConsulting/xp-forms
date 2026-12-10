@@ -8,8 +8,9 @@ export type PageReview = {
   editUrl: string;
   backUrl: string;
   title: string;
-  headingLevel: HeadingLevel;
-  sectionHeadingLevel: number;
+  /** The "Int" suffix makes Storybook send it as a number */
+  headingLevelInt: HeadingLevel;
+  sectionHeadingLevelInt: number;
   text?: string;
   sections: Section[];
   submitButtonText: string;

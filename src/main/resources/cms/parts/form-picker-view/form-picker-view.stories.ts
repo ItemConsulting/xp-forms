@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@itemconsulting/xp-storybook-utils";
+import type { Meta, StoryObj } from "@storybook/server";
 import type { FreemarkerParams } from "./form-picker-view.freemarker";
 import id from "./form-picker-view.ftlh";
 
@@ -15,6 +15,7 @@ export default meta;
 
 export const formPickerView: StoryObj<FreemarkerParams> = {
   args: {
+    headingLevelInt: 2,
     picker: {
       title: "Søknader",
       frameId: "form-picker-view-frame",
@@ -40,8 +41,16 @@ export const formPickerView: StoryObj<FreemarkerParams> = {
   },
 };
 
+export const formPickerViewH1: StoryObj<FreemarkerParams> = {
+  args: {
+    ...formPickerView.args,
+    headingLevelInt: 1,
+  },
+};
+
 export const nestedFormPickerView: StoryObj<FreemarkerParams> = {
   args: {
+    headingLevelInt: 2,
     picker: {
       title: "Søknader",
       frameId: "form-picker-view-frame",

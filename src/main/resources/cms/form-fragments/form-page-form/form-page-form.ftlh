@@ -3,7 +3,7 @@
 [#-- @ftlvariable name="errors" type="java.util.Map" --]
 [#-- @ftlvariable name="backUrl" type="String" --]
 [#-- @ftlvariable name="title" type="String" --]
-[#-- @ftlvariable name="headingLevel" type="Integer" --]
+[#-- @ftlvariable name="headingLevelInt" type="Integer" --]
 [#-- @ftlvariable name="text" type="String" --]
 [#-- @ftlvariable name="fields" type="java.util.List" --]
 [#-- @ftlvariable name="spamPreventionConfig" type="java.util.Map" --]
@@ -31,7 +31,7 @@
       [#if title?has_content]
         [#-- The size follows the level, so the titles of all pages look the same.
            "?c" keeps the digit from being written in the numerals of the content language. --]
-        <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
+        <h${headingLevelInt?c} class="ds-heading" data-size="${(headingLevelInt == 1)?then("xl", "md")}">${title}</h${headingLevelInt?c}>
       [/#if]
 
       ${text!?no_esc!}

@@ -15,8 +15,8 @@ export default meta;
 
 export const reviewPage: StoryObj<PageReview> = {
   args: {
-    headingLevel: 2,
-    sectionHeadingLevel: 3,
+    headingLevelInt: 2,
+    sectionHeadingLevelInt: 3,
     backUrl: "#",
     editUrl: "#",
     title: "Check your answers before sending your application",

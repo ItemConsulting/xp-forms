@@ -17,19 +17,21 @@
 
 ## Decisions
 
-### One parser for the stored value
+### Each part parses its own setting
 
-A pure `toHeadingLevel(value?: string): HeadingLevel` in a `lib/forms/` module that imports no XP library returns 1 for `"1"` and 2 for anything else, including `undefined`. Both `form-view.ts` and `form-picker-view.ts` use it, replacing the inline expression, so the two parts cannot drift on the default. It is unit-tested under `node --test`.
+`form-picker-view.ts` reads the setting with the same inline expression and comment as `form-view.ts`: `part.config.headingLevel === "1" ? 1 : 2`, so a part saved before the setting existed gets 2. It imports `HeadingLevel` from `form-page-form.freemarker.ts`, as `form-view.ts` does. `form-view.ts` is not changed.
+
+- *Alternative: a shared `toHeadingLevel` in `lib/forms/`, used by both parts and unit-tested.* Rejected: it is a one-line expression, and sharing it would change `form-view` for a change that is about the form picker. The two parts are kept alike by using the same expression.
 
 ### The level is a template parameter, not part of `PickerLevel`
 
-`FreemarkerParams` gets `headingLevel: HeadingLevel` beside `picker`, and `renderPicker` reads it. `PickerLevel` describes one form picker and is built recursively by `toPickerLevel`; the level belongs to the part, and only the top level has a title. Putting it on `PickerLevel` would mean threading it through `toPickerLevel` for every level, for a value only one of them uses.
+`FreemarkerParams` gets `headingLevelInt: HeadingLevel` beside `picker`, and `renderPicker` reads it. The `Int` suffix makes Storybook send the story arg to XP as a number; without it FreeMarker gets the string `"2"`, and `headingLevelInt == 1` fails. `PickerLevel` describes one form picker and is built recursively by `toPickerLevel`; the level belongs to the part, and only the top level has a title. Putting it on `PickerLevel` would mean threading it through `toPickerLevel` for every level, for a value only one of them uses.
 
 - *Alternative: `headingLevel` on each `PickerLevel`.* Rejected for the reason above.
 
 ### Same markup as `form-view`
 
-The title becomes `<h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">`, the expression `form-page-form.ftlh` uses, so a picker and a form on the same site look alike at the same level.
+The title becomes `<h${headingLevelInt?c} class="ds-heading" data-size="${(headingLevelInt == 1)?then("xl", "md")}">`, the expression `form-page-form.ftlh` uses (with its own variable name), so a picker and a form on the same site look alike at the same level.
 
 ### New phrase keys
 

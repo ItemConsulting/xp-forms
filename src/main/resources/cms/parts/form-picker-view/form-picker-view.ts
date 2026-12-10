@@ -82,7 +82,10 @@ export function all(req: Request): Response {
       // XP ignores a part's status, so the response processor sets it from the header (only for errors)
       ...(status >= 400 ? { [HEADER_KEY_STATUS]: String(status) } : {}),
     },
-    body: render<FreemarkerParams>(view, { picker }),
+    body: render<FreemarkerParams>(view, {
+      picker,
+      headingLevelInt: part.config.headingLevel === "1" ? 1 : 2,
+    }),
     pageContributions: {
       ...formViewResponse?.pageContributions,
       // Every asset the form view needs is included, since Turbo doesn't add <head> contributions when it updates a frame

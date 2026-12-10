@@ -6,7 +6,7 @@ export type PageForm = {
   frameId: string;
   pageId: string;
   title?: string;
-  headingLevel: HeadingLevel;
+  headingLevelInt: HeadingLevel;
   text?: string;
   fields: Field[];
   errors: Errors;

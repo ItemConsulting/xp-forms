@@ -20,3 +20,24 @@ form:
       max: 1
     allowContentType:
       - "${app}:form-picker"
+  - type: "RadioButton"
+    name: "headingLevel"
+    label:
+      text: "Heading level of the title"
+      i18n: "part.formPickerView.headingLevel"
+    helpText:
+      text: "Use h1 when the form picker's title is the main heading of the web page. Otherwise use h2."
+      i18n: "part.formPickerView.headingLevelHelpText"
+    occurrences:
+      min: 1
+      max: 1
+    options:
+      - value: "1"
+        label:
+          i18n: "part.formPickerView.headingLevel.h1"
+          text: "h1"
+      - value: "2"
+        label:
+          i18n: "part.formPickerView.headingLevel.h2"
+          text: "h2"
+    default: "2"

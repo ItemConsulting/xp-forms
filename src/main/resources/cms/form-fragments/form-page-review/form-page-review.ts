@@ -51,9 +51,9 @@ export function process(raw: FormPageReviewRaw | undefined, params: ProcessParam
   return render<PageReview>(view, {
     frameId: `${params.partId}-frame`,
     isPreviewReviewPage: params.isPreviewReviewPage,
-    headingLevel: params.headingLevel,
+    headingLevelInt: params.headingLevel,
     // The preview has no title, so its sections take the level of the title
-    sectionHeadingLevel: params.isPreviewReviewPage ? params.headingLevel : params.headingLevel + 1,
+    sectionHeadingLevelInt: params.isPreviewReviewPage ? params.headingLevel : params.headingLevel + 1,
     title:
       raw?.title ??
       localize({

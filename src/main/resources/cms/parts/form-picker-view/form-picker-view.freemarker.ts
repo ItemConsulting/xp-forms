@@ -1,7 +1,9 @@
+import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import type { InputRadioButtons } from "/cms/form-fragments/input-radiobuttons/input-radiobuttons.freemarker";
 
 export type FreemarkerParams = {
   picker: PickerLevel;
+  headingLevelInt: HeadingLevel;
 };
 
 /** One form picker. A form picker chosen in it is shown below it as `next`, and a chosen form as `formView`. */

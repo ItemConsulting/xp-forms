@@ -3,8 +3,8 @@
 [#-- @ftlvariable name="editUrl" type="String" --]
 [#-- @ftlvariable name="backUrl" type="String" --]
 [#-- @ftlvariable name="title" type="String" --]
-[#-- @ftlvariable name="headingLevel" type="Integer" --]
-[#-- @ftlvariable name="sectionHeadingLevel" type="Integer" --]
+[#-- @ftlvariable name="headingLevelInt" type="Integer" --]
+[#-- @ftlvariable name="sectionHeadingLevelInt" type="Integer" --]
 [#-- @ftlvariable name="sections" type="java.util.List" --]
 [#-- @ftlvariable name="section.title" type="String" --]
 [#-- @ftlvariable name="section.fields" type="java.util.List" --]
@@ -45,7 +45,7 @@
 
       [#-- The size follows the level, so the titles of all pages look the same.
          "?c" keeps the digit from being written in the numerals of the content language. --]
-      <h${headingLevel?c} class="ds-heading" data-size="${(headingLevel == 1)?then("xl", "md")}">${title}</h${headingLevel?c}>
+      <h${headingLevelInt?c} class="ds-heading" data-size="${(headingLevelInt == 1)?then("xl", "md")}">${title}</h${headingLevelInt?c}>
 
       [@listSections /]
 
@@ -71,7 +71,7 @@
          A section without any other fields is left out. --]
     [#list (section.fields![])?filter(field -> !(field.hidden!false))]
       <div class="form-view--review-section">
-        <h${sectionHeadingLevel?c}>${section.title!}</h${sectionHeadingLevel?c}>
+        <h${sectionHeadingLevelInt?c}>${section.title!}</h${sectionHeadingLevelInt?c}>
 
         <dl>
           [#items as field]

@@ -33,7 +33,7 @@ export function process(raw: FormPageFormRaw, params: ProcessParams): string {
     frameId: params.embedded ? "_top" : `${params.partId}-frame`,
     pageId,
     title: params.embedded ? undefined : raw.title,
-    headingLevel: params.headingLevel,
+    headingLevelInt: params.headingLevel,
     text: params.embedded
       ? undefined
       : processHtml({
