@@ -110,8 +110,20 @@ function toUniqueName(names: string[], index: number): string {
 }
 
 /**
+ * The options whose target can be shown: a form or a form picker that exists on the branch and can be read. The
+ * options are named before this, so an option keeps its name when another one is left out.
+ */
+export function toAvailableOptions(options: PickerOption[], lookup: LookupPickerContent): PickerOption[] {
+  return options.filter((option) => isPickerTarget(lookup(option.contentId)));
+}
+
+function isPickerTarget(content: ContentForm | ContentFormPicker | null): boolean {
+  return !!content && (content.type === "no.item.forms:form" || isContentFormPicker(content));
+}
+
+/**
  * Follows the choices in the query params, from this form picker and down through the form pickers chosen in it.
- * Only the forms and form pickers that are configured in a form picker can be chosen in it.
+ * Only the forms and form pickers that are configured in a form picker, and can be shown, can be chosen in it.
  */
 export function resolvePickerChain(
   config: PickerConfig,
@@ -121,7 +133,7 @@ export function resolvePickerChain(
 ): PickerChain {
   const paramName = getParamName(depth);
   const selectedName = first(params[paramName]);
-  const options = toPickerOptions(config);
+  const options = toAvailableOptions(toPickerOptions(config), lookup);
   const selectedOption = find(options, (option) => option.name === selectedName);
   const picker: Picker = { config, paramName, options, selectedOption };
 

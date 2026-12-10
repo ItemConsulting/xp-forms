@@ -2,7 +2,7 @@ import type { DataFetchingEnvironment, Extensions, GraphQL, LocalContextRecord }
 import type { FormPageForm } from "/cms/form-fragments";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
-import { getReachable, type LookupPickerContent, toPickerOptions } from "/lib/forms/form-picker";
+import { getReachable, type LookupPickerContent, toAvailableOptions, toPickerOptions } from "/lib/forms/form-picker";
 import { getName } from "/lib/forms/form-utils";
 import { getFieldNameFromConfig } from "/lib/forms/honeypot";
 import { getPageJsonSchema, type JSONSchema } from "/lib/forms/json-schema";
@@ -506,7 +506,8 @@ export function extensions(graphQL: GraphQL): Extensions {
           },
         });
         params.modifyFields({
-          // An option missing its text or the content it points to cannot be chosen, and is left out
+          // An option missing its text or its target cannot be chosen, and is left out, as is an option whose target
+          // (a form or a form picker) is missing on the branch: not published, unpublished, archived or deleted
           forms: {
             type: graphQL.nonNull(graphQL.list(graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM_PICKER_FORMS)))),
             args: {},
@@ -586,7 +587,7 @@ export function extensions(graphQL: GraphQL): Extensions {
         submitButtonText: (env: Env<ContentFormPicker["data"]>) =>
           localize({ key: "part.formPickerView.submit", locale: getFormLocale(env) }),
         forms: (env: Env<ContentFormPicker["data"]>): FormPickerOptionSource[] =>
-          toPickerOptions({ forms: env.source.forms }),
+          toAvailableOptions(toPickerOptions({ forms: env.source.forms }), lookupPickerContent),
       },
       [OBJECT_TYPE_FORM_PAGES]: {
         submitButtonText: (env: Env<FormPageForm>) =>

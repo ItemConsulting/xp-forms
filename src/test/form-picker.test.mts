@@ -10,6 +10,7 @@ import {
   MAX_DEPTH,
   type PickerConfig,
   resolvePickerChain,
+  toAvailableOptions,
   toHiddenValues,
   toPickerConfig,
   toPickerLevel,
@@ -186,7 +187,74 @@ describe("resolvePickerChain", () => {
   it("ignores an option whose content is missing", () => {
     const chain = resolvePickerChain(rootConfig, { _form: "parking" }, lookupFrom([]));
     assert.equal(chain.pickers.length, 1);
+    assert.equal(chain.pickers[0].selectedOption, undefined);
     assert.equal(chain.form, undefined);
+  });
+
+  it("leaves out options whose content is missing", () => {
+    const chain = resolvePickerChain(rootConfig, {}, lookupFrom([form("pets")]));
+    assert.deepEqual(
+      chain.pickers[0].options.map((option) => option.name),
+      ["pets"],
+    );
+  });
+
+  it("leaves out options whose content is neither a form nor a form picker", () => {
+    const article = { _id: "parking", type: "portal:site", displayName: "parking", data: {} } as unknown as ContentForm;
+    const chain = resolvePickerChain(rootConfig, { _form: "parking" }, lookupFrom([article, form("pets")]));
+
+    assert.deepEqual(
+      chain.pickers[0].options.map((option) => option.name),
+      ["pets"],
+    );
+    assert.equal(chain.pickers[0].selectedOption, undefined);
+  });
+
+  it("keeps the names of the options when an option before them is hidden", () => {
+    const config = toPickerConfig(
+      formPicker("p", [
+        { text: "Car (private)", contentId: "a" },
+        { text: "Boat", contentId: "b" },
+        { text: "Car, private", contentId: "c" },
+      ]),
+    );
+    const chain = resolvePickerChain(config, { _form: "car-private-3" }, lookupFrom([form("b"), form("c")]));
+
+    assert.deepEqual(
+      chain.pickers[0].options.map((option) => option.name),
+      ["boat", "car-private-3"],
+    );
+    assert.equal(chain.pickers[0].selectedOption?.text, "Car, private");
+    assert.equal(chain.form?._id, "c");
+  });
+
+  it("selects nothing and shows nothing below for a link to a hidden option", () => {
+    const chain = resolvePickerChain(rootConfig, { _form: "parking", "_form-1": "resident-parking" }, lookupFrom([form("pets")]));
+
+    assert.equal(chain.pickers.length, 1);
+    assert.equal(chain.pickers[0].selectedOption, undefined);
+    assert.equal(chain.form, undefined);
+  });
+
+  it("leaves out a missing option in a nested form picker", () => {
+    const chain = resolvePickerChain(
+      rootConfig,
+      { _form: "parking" },
+      lookupFrom([parkingPicker, form("visitor"), form("pets")]),
+    );
+
+    assert.deepEqual(
+      chain.pickers[1].options.map((option) => option.name),
+      ["visitor-parking"],
+    );
+  });
+});
+
+describe("toAvailableOptions", () => {
+  it("keeps the options whose content is a form or a form picker", () => {
+    const options = toPickerOptions(rootConfig);
+    assert.deepEqual(toAvailableOptions(options, lookup), options);
+    assert.deepEqual(toAvailableOptions(options, lookupFrom([])), []);
   });
 });
 
@@ -264,6 +332,23 @@ describe("getReachable", () => {
     assert.deepEqual(
       reachable.forms.map((content) => content._id),
       ["pets", "resident", "visitor"],
+    );
+  });
+
+  it("does not list a missing form picker, or the forms only reachable through it", () => {
+    const top = formPicker("top", [
+      { text: "Parking", contentId: "parking" },
+      { text: "Pets", contentId: "pets" },
+    ]);
+    const reachable = getReachable(top, lookupFrom([top, form("resident"), form("visitor"), form("pets")]));
+
+    assert.deepEqual(
+      reachable.formPickers.map((content) => content._id),
+      ["top"],
+    );
+    assert.deepEqual(
+      reachable.forms.map((content) => content._id),
+      ["pets"],
     );
   });
 
