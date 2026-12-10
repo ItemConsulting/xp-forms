@@ -83,3 +83,9 @@ export const controlAutocomplete: InputType = {
     },
   },
 };
+
+/**
+ * Args for a story that renders a field through an inline template. The template sets the field's
+ * `type`, `id`, `name` and `value` itself, and turns `errorText` into the field's error.
+ */
+export type FieldStoryArgs<Field> = Omit<Field, "type" | "id" | "name" | "value"> & { errorText?: string };

@@ -1,8 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
+import type { FieldStoryArgs } from "../../../storybook-utils";
 import type { InputCheckboxes } from "./input-checkboxes.freemarker";
 import id from "./input-checkboxes.ftlh";
 
-const meta: Meta<InputCheckboxes> = {
+const meta = preview.meta<FieldStoryArgs<InputCheckboxes>>({
   title: "Field/Checkboxes",
   parameters: {
     server: {
@@ -23,11 +24,9 @@ const meta: Meta<InputCheckboxes> = {
       },
     },
   },
-};
+});
 
-export default meta;
-
-export const checkboxes: StoryObj<InputCheckboxes> = {
+export const checkboxes = meta.story({
   args: {
     label: "Frukt",
     helpText: "Velg frukten du vil ha til lunsj",
@@ -52,9 +51,9 @@ export const checkboxes: StoryObj<InputCheckboxes> = {
     ],
     required: false,
   },
-};
+});
 
-export const withError: StoryObj<InputCheckboxes & { errorText?: string }> = {
+export const withError = meta.story({
   args: {
     label: "Frukt",
     helpText: "Velg frukten du vil ha til lunsj",
@@ -79,9 +78,9 @@ export const withError: StoryObj<InputCheckboxes & { errorText?: string }> = {
     errorText: "Du må velge minst ett alternativ",
     required: true,
   },
-};
+});
 
-export const singleRequired: StoryObj<InputCheckboxes> = {
+export const singleRequired = meta.story({
   args: {
     label: "Samtykke",
     helpText: "Vi trenger ditt samtykke for å behandle henvendelsen",
@@ -93,4 +92,4 @@ export const singleRequired: StoryObj<InputCheckboxes> = {
     ],
     required: true,
   },
-};
+});

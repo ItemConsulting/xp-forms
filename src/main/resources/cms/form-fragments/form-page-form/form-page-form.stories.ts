@@ -1,19 +1,17 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
 import type { PageForm } from "./form-page-form.freemarker";
 import id from "./form-page-form.ftlh";
 
-const meta: Meta<PageForm> = {
+const meta = preview.meta<PageForm>({
   title: "Part/Form View",
   parameters: {
     server: {
       id,
     },
   },
-};
+});
 
-export default meta;
-
-export const formPage: StoryObj<PageForm> = {
+export const formPage = meta.story({
   args: {
     headingLevelInt: 2,
     title: "Innmeldingsskjema",
@@ -48,9 +46,9 @@ export const formPage: StoryObj<PageForm> = {
       },
     ],
   },
-};
+});
 
-export const formPageWithError: StoryObj<PageForm> = {
+export const formPageWithError = meta.story({
   args: {
     headingLevelInt: 2,
     title: "Newsletter",
@@ -87,4 +85,4 @@ export const formPageWithError: StoryObj<PageForm> = {
       },
     ],
   },
-};
+});

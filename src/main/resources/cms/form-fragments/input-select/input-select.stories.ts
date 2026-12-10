@@ -1,9 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/server";
-import { controlAutocomplete } from "../../../storybook-utils";
+import preview from "#storybook/preview";
+import { controlAutocomplete, type FieldStoryArgs } from "../../../storybook-utils";
 import type { InputSelect } from "./input-select.freemarker";
 import id from "./input-select.ftlh";
 
-const meta: Meta<InputSelect> = {
+const meta = preview.meta<FieldStoryArgs<InputSelect>>({
   title: "Field/Select",
   argTypes: {
     autocomplete: {
@@ -44,11 +44,9 @@ const meta: Meta<InputSelect> = {
       },
     },
   },
-};
+});
 
-export default meta;
-
-export const select: StoryObj<InputSelect> = {
+export const select = meta.story({
   args: {
     label: "Frukt",
     helpText: "Yndlingsfrukt",
@@ -68,9 +66,9 @@ export const select: StoryObj<InputSelect> = {
     ],
     required: false,
   },
-};
+});
 
-export const withAutocomplete: StoryObj<InputSelect> = {
+export const withAutocomplete = meta.story({
   args: {
     label: "Land",
     helpText: "Landet du bor i",
@@ -91,9 +89,9 @@ export const withAutocomplete: StoryObj<InputSelect> = {
     autocomplete: "country",
     required: false,
   },
-};
+});
 
-export const withError: StoryObj<InputSelect & { errorText?: string }> = {
+export const withError = meta.story({
   args: {
     label: "Frukt",
     helpText: "Yndlingsfrukt",
@@ -110,4 +108,4 @@ export const withError: StoryObj<InputSelect & { errorText?: string }> = {
     errorText: "Du må velge en frukt",
     required: true,
   },
-};
+});

@@ -1,8 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
+import type { FieldStoryArgs } from "../../../storybook-utils";
 import type { InputRadioButtons } from "./input-radiobuttons.freemarker";
 import id from "./input-radiobuttons.ftlh";
 
-const meta: Meta<InputRadioButtons> = {
+const meta = preview.meta<FieldStoryArgs<InputRadioButtons>>({
   title: "Field/Radiobuttons",
   parameters: {
     server: {
@@ -23,11 +24,9 @@ const meta: Meta<InputRadioButtons> = {
       },
     },
   },
-};
+});
 
-export default meta;
-
-export const radiobuttons: StoryObj<InputRadioButtons> = {
+export const radiobuttons = meta.story({
   args: {
     label: "Frukt",
     helpText: "Yndlingsfrukt",
@@ -48,10 +47,10 @@ export const radiobuttons: StoryObj<InputRadioButtons> = {
     ],
     required: false,
   },
-};
+});
 
 /** A form picker saved before its label was required has no label, and its radio buttons no legend */
-export const withoutLabel: StoryObj<InputRadioButtons> = {
+export const withoutLabel = meta.story({
   args: {
     options: [
       {
@@ -65,9 +64,9 @@ export const withoutLabel: StoryObj<InputRadioButtons> = {
     ],
     required: true,
   },
-};
+});
 
-export const withError: StoryObj<InputRadioButtons & { errorText: string }> = {
+export const withError = meta.story({
   args: {
     label: "Frukt",
     helpText: "Yndlingsfrukt",
@@ -89,4 +88,4 @@ export const withError: StoryObj<InputRadioButtons & { errorText: string }> = {
     errorText: "Du har valgt feil",
     required: true,
   },
-};
+});

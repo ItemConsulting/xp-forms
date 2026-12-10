@@ -1,9 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/server";
-import { controlAutocomplete, controlInputMode } from "../../../storybook-utils";
+import preview from "#storybook/preview";
+import { controlAutocomplete, controlInputMode, type FieldStoryArgs } from "../../../storybook-utils";
 import type { InputText } from "./input-text.freemarker";
 import id from "./input-text.ftlh";
 
-const meta: Meta<InputText> = {
+const meta = preview.meta<FieldStoryArgs<InputText>>({
   title: "Field/Input",
   argTypes: {
     autocomplete: controlAutocomplete,
@@ -30,11 +30,9 @@ const meta: Meta<InputText> = {
       },
     },
   },
-};
+});
 
-export default meta;
-
-export const input: StoryObj<InputText> = {
+export const input = meta.story({
   args: {
     label: "Navn",
     autocomplete: "name",
@@ -43,9 +41,9 @@ export const input: StoryObj<InputText> = {
     placeholder: "Skriv inn navnet ditt",
     required: false,
   },
-};
+});
 
-export const withError: StoryObj<InputText & { errorText?: string }> = {
+export const withError = meta.story({
   args: {
     label: "Navn",
     autocomplete: "name",
@@ -55,4 +53,4 @@ export const withError: StoryObj<InputText & { errorText?: string }> = {
     errorText: "Du kan ikke ha mellomnavn i etternavnet ditt",
     required: true,
   },
-};
+});

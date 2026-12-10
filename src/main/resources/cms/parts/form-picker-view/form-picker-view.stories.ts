@@ -1,19 +1,17 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
 import type { FreemarkerParams } from "./form-picker-view.freemarker";
 import id from "./form-picker-view.ftlh";
 
-const meta: Meta<FreemarkerParams> = {
+const meta = preview.meta<FreemarkerParams>({
   title: "Part/Form Picker View",
   parameters: {
     server: {
       id,
     },
   },
-};
+});
 
-export default meta;
-
-export const formPickerView: StoryObj<FreemarkerParams> = {
+export const formPickerView = meta.story({
   args: {
     headingLevelInt: 2,
     picker: {
@@ -40,16 +38,15 @@ export const formPickerView: StoryObj<FreemarkerParams> = {
       },
     },
   },
-};
+});
 
-export const formPickerViewH1: StoryObj<FreemarkerParams> = {
+export const formPickerViewH1 = formPickerView.extend({
   args: {
-    ...formPickerView.args,
     headingLevelInt: 1,
   },
-};
+});
 
-export const nestedFormPickerView: StoryObj<FreemarkerParams> = {
+export const nestedFormPickerView = meta.story({
   args: {
     headingLevelInt: 2,
     picker: {
@@ -97,4 +94,4 @@ export const nestedFormPickerView: StoryObj<FreemarkerParams> = {
       },
     },
   },
-};
+});

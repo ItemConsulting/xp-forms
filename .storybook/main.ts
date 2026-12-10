@@ -1,6 +1,6 @@
-import type { StorybookConfig } from "@itemconsulting/storybook-framework-enonic-xp";
+import { defineMain } from "@itemconsulting/storybook-framework-enonic-xp/node";
 
-const config: StorybookConfig = {
+export default defineMain({
   typescript: {
     check: false,
   },
@@ -16,6 +16,4 @@ const config: StorybookConfig = {
     name: "@itemconsulting/storybook-framework-enonic-xp",
     options: {},
   },
-};
-
-export default config;
+});

@@ -1,19 +1,17 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
 import type { PageReview } from "./form-page-review.freemarker";
 import id from "./form-page-review.ftlh";
 
-const meta: Meta<PageReview> = {
+const meta = preview.meta<PageReview>({
   title: "Part/Form View",
   parameters: {
     server: {
       id,
     },
   },
-};
+});
 
-export default meta;
-
-export const reviewPage: StoryObj<PageReview> = {
+export const reviewPage = meta.story({
   args: {
     headingLevelInt: 2,
     sectionHeadingLevelInt: 3,
@@ -105,4 +103,4 @@ export const reviewPage: StoryObj<PageReview> = {
       type: "none",
     },
   },
-};
+});

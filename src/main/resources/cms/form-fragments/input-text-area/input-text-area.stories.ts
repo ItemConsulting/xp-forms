@@ -1,9 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/server";
-import { controlAutocomplete, controlInputMode } from "../../../storybook-utils";
+import preview from "#storybook/preview";
+import { controlAutocomplete, controlInputMode, type FieldStoryArgs } from "../../../storybook-utils";
 import type { InputTextArea } from "./input-text-area.freemarker";
 import id from "./input-text-area.ftlh";
 
-const meta: Meta<InputTextArea> = {
+const meta = preview.meta<FieldStoryArgs<InputTextArea>>({
   title: "Field/TextArea",
   argTypes: {
     autocomplete: controlAutocomplete,
@@ -32,11 +32,9 @@ const meta: Meta<InputTextArea> = {
       },
     },
   },
-};
+});
 
-export default meta;
-
-export const textArea: StoryObj<InputTextArea> = {
+export const textArea = meta.story({
   args: {
     label: "Adresse",
     cols: 60,
@@ -47,9 +45,9 @@ export const textArea: StoryObj<InputTextArea> = {
     placeholder: "Stedveien 4\nPoststed 0000\nNorge",
     required: false,
   },
-};
+});
 
-export const withError: StoryObj<InputTextArea & { errorText?: string }> = {
+export const withError = meta.story({
   args: {
     label: "Adresse",
     cols: 60,
@@ -61,4 +59,4 @@ export const withError: StoryObj<InputTextArea & { errorText?: string }> = {
     errorText: "Du må fylle ut adressen",
     required: true,
   },
-};
+});

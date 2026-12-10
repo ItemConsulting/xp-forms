@@ -1,21 +1,21 @@
-import type { Meta, StoryObj } from "@storybook/server";
+import preview from "#storybook/preview";
 import type { FreemarkerParams } from "./form-view.freemarker";
 import id from "./form-view.ftlh";
 
-const meta: Meta<FreemarkerParams> = {
+const meta = preview.meta<FreemarkerParams>({
   title: "Part/Form View",
   parameters: {
     server: {
       id,
     },
   },
-};
+});
 
-export default meta;
-
-export const frame: StoryObj<FreemarkerParams> = {
+export const frame = meta.story({
   args: {
     frameId: "myframe",
     pages: [],
+    errors: {},
+    values: {},
   },
-};
+});
