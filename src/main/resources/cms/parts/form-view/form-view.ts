@@ -109,7 +109,7 @@ export function renderFormView({
 
   const values: SubmittedValues = {
     ...getPrepopulationValues(content.data.integrationId, content._id),
-    ...loadFromStore(req, content._id),
+    ...loadFromStore(content._id),
     ...(req.method === "POST" ? getUncheckedCheckboxes(currentPageRaw) : {}),
     ...valuesFromUser,
   };
@@ -156,17 +156,17 @@ export function renderFormView({
   // If the last page is submitted and the integration accepted it, send the form and redirect to the success page
   else if (isSending && outcome?.ok !== false) {
     sendFormEvent(req, formSite, content, values, formType?.integration);
-    deleteFromStore(req, content._id);
+    deleteFromStore(content._id);
 
     return redirectToPage(content, totalPages);
   }
   // The integration refused the form. The answers passed validation, so they are kept, and the page is shown again.
   else if (isSending) {
-    saveToStore(req, content._id, values);
+    saveToStore(content._id, values);
   }
   // If form submit, save values and redirect to next page
   else if (isFormPost && !hasErrors) {
-    saveToStore(req, content._id, values);
+    saveToStore(content._id, values);
 
     return redirectToPage(content, currentPageNumber + 1);
   }
