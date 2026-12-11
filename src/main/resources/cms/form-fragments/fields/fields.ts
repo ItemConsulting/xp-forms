@@ -6,9 +6,12 @@ import { process as processInputText } from "/cms/form-fragments/input-text/inpu
 import { process as processInputTextArea } from "/cms/form-fragments/input-text-area/input-text-area";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
+import type { ContentForm } from "/lib/forms/contents";
+import { toErrorLinks } from "/lib/forms/error-links";
 import { getName } from "/lib/forms/form-utils";
 import type { ElementOf } from "/lib/forms/types";
 import { notNullOrUndefined } from "/lib/forms/utils";
+import { pageUrl } from "/lib/xp/portal";
 import type { Fields as RawFields } from ".";
 import type { Field } from "./fields.freemarker";
 
@@ -25,6 +28,20 @@ export type FieldSummary = {
   /** A hidden field is not an answer from the user */
   hidden: boolean;
 };
+
+/**
+ * The URL to each field of the form on its form page, by the name of the field, for the links in the error summary.
+ * The fields of the page numbered `ownPageNumber` keep the anchor on the page itself.
+ */
+export function getErrorLinks(content: ContentForm, partId: string, ownPageNumber?: number): Record<string, string> {
+  return toErrorLinks(
+    forceArray(content.data.pages).map((page, index) => ({
+      url: pageUrl({ path: content._path, params: { page: (index + 1).toString() } }),
+      fields: getFieldSummaries(page, `${partId}-page-${index + 1}`),
+    })),
+    ownPageNumber,
+  );
+}
 
 /** Identifies the fields without rendering them, for pages that only list the answers */
 export function getFieldSummaries(rawFields: RawFields, pageId: string): FieldSummary[] {

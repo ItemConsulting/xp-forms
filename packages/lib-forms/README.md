@@ -23,11 +23,11 @@ the first version published, so `npm install` without a tag gives that first bet
 ## Registering a form type
 
 In _forms/forms.ts_, type `extensions` with `Extensions`, and annotate each definition it returns with
-`satisfies FormExtensions`. TypeScript does not check the object a function returns for members it does not know, so
+`satisfies FormExtension`. TypeScript does not check the object a function returns for members it does not know, so
 without `satisfies` a misspelled member such as `value` would compile and be ignored.
 
 ```typescript
-import type { Extensions, FormExtensions, ReferenceSchema } from "@item-enonic-types/lib-forms";
+import type { Extensions, FormExtension, ReferenceSchema } from "@item-enonic-types/lib-forms";
 
 const CONTACT_SCHEMA: ReferenceSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -47,7 +47,7 @@ export const extensions: Extensions = () =>
     description: "Sends the answers to our CRM",
     jsonSchema: CONTACT_SCHEMA,
     values: () => ({ email: "this.is@my.email" }),
-  }) satisfies FormExtensions;
+  }) satisfies FormExtension;
 ```
 
 When a form using the integration is saved, the forms application checks that it has a field for each property, that

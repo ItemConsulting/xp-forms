@@ -30,7 +30,7 @@ See proposal.md for why. The facts that shape the approach:
 
 ### `review(input)` is a member function of the definition
 
-It sits beside `values()` and `post()` on `FormExtensions` in `packages/lib-forms`, with its types exported from the package:
+It sits beside `values()` and `post()` on `FormExtension` in `packages/lib-forms`, with its types exported from the package:
 
 ```ts
 type ReviewRow = {

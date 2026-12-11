@@ -12,15 +12,18 @@ import { deleteFromStore, loadFromStore, saveToStore } from "/lib/forms/data-sto
 import { getFormType, getPrepopulationValues } from "/lib/forms/extensions";
 import { getName } from "/lib/forms/form-utils";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
+import { normalizeFields } from "/lib/forms/json-schema";
 import { getLocale } from "/lib/forms/locale";
+import { toPageErrors, toPageStatus } from "/lib/forms/page-errors";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
 import { getSpamPreventionConfig, getSpamPreventionType } from "/lib/forms/spam-prevention";
-import { sendFormEvent, validatePages } from "/lib/forms/submission";
+import { postToIntegration, sendFormEvent, validatePages } from "/lib/forms/submission";
 import { FIELD_TURNSTILE_RESPONSE, TURNSTILE_CLIENT_JS, verifyTurnstile } from "/lib/forms/turnstile";
 import { assertIsDefined, partPathToId } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
+import { getSite as getSiteOfContent } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
-import { getComponent, getContent, getSite, getSiteConfig, pageUrl } from "/lib/xp/portal";
+import { getComponent, getContent, getSite, getSiteConfig, pageUrl, type Site } from "/lib/xp/portal";
 
 export type { FormEvent } from "@item-enonic-types/lib-forms";
 
@@ -120,6 +123,16 @@ export function renderFormView({
   const pagesToValidate = isSubmitPage ? pagesRaw : forceArray(currentPageRaw);
   const errors = req.method === "POST" ? validatePages(pagesToValidate, values, locale) : {};
   const hasErrors = Object.keys(errors).length > 0;
+  const isFormPost = req.method === "POST" && currentPageNumber < totalPages;
+  const isBot = isFormPost && !isHuman(req, spamPreventionType);
+  const isSending = isFormPost && !isBot && !hasErrors && isSubmitPage;
+
+  // The form is sent with its own site, which in a form picker is not the request's
+  const formSite = isSending ? getFormSite(content) : null;
+
+  // A form without an integration, or whose integration is not found, is sent without asking one
+  const outcome =
+    isSending && formType ? postToIntegration(req, formSite, content, values, formType.integration) : undefined;
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
@@ -130,7 +143,7 @@ export function renderFormView({
     // Nothing to do
   }
   // If this is a bot
-  else if (req.method === "POST" && !isHuman(req, spamPreventionType)) {
+  else if (isBot) {
     if (spamPreventionType === "turnstile") {
       errors[FIELD_TURNSTILE_RESPONSE] = [
         localize({
@@ -140,20 +153,25 @@ export function renderFormView({
       ];
     }
   }
-  // If the last page is submitted, send the form and redirect to the success page
-  else if (req.method === "POST" && !hasErrors && isSubmitPage) {
-    sendFormEvent(req, getSite(), content, values, formType?.integration);
+  // If the last page is submitted and the integration accepted it, send the form and redirect to the success page
+  else if (isSending && outcome?.ok !== false) {
+    sendFormEvent(req, formSite, content, values, formType?.integration);
     deleteFromStore(req, content._id);
 
     return redirectToPage(content, totalPages);
   }
+  // The integration refused the form. The answers passed validation, so they are kept, and the page is shown again.
+  else if (isSending) {
+    saveToStore(req, content._id, values);
+  }
   // If form submit, save values and redirect to next page
-  else if (req.method === "POST" && !hasErrors) {
+  else if (isFormPost && !hasErrors) {
     saveToStore(req, content._id, values);
 
     return redirectToPage(content, currentPageNumber + 1);
   }
 
+  const pageErrors = toPageErrors(errors, outcome, getVisibleFieldNames(content));
   const spamPreventionConfig = getSpamPreventionConfig(siteConfig);
   const pages = embedded
     ? [
@@ -161,7 +179,7 @@ export function renderFormView({
           partId,
           locale,
           values,
-          errors,
+          pageErrors,
           content,
           pageNumber: 1,
           headingLevel,
@@ -174,16 +192,16 @@ export function renderFormView({
         part,
         content,
         values,
-        errors,
+        pageErrors,
         pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
         headingLevel,
         spamPreventionConfig,
       });
 
-  // Any error, also from the spam prevention, must give an error status. Turbo doesn't render a form response with
-  // status 200 (it shows "Form responses must redirect to another location"), so the errors would not be shown.
-  // XP ignores a part's status, so the response processor sets it from the header.
-  const status = Object.keys(errors).length > 0 ? 400 : 200;
+  // Any error, also from the spam prevention or the integration, must give an error status. Turbo doesn't render a
+  // form response with status 200 (it shows "Form responses must redirect to another location"), so the errors would
+  // not be shown. XP ignores a part's status, so the response processor sets it from the header.
+  const status = toPageStatus(pageErrors, outcome);
 
   return {
     status,
@@ -192,7 +210,7 @@ export function renderFormView({
       ...(status >= 400 ? { [HEADER_KEY_STATUS]: String(status) } : {}),
     },
     body: render<FreemarkerParams>(view, {
-      errors,
+      errors: pageErrors.errors,
       pages,
       values,
       frameId: `${partId}-frame`,
@@ -201,6 +219,18 @@ export function renderFormView({
       headEnd: getFormViewHeadEnd(req, siteConfig),
     },
   };
+}
+
+/** The names of the fields the user can see, which errors in the error summary can link to */
+function getVisibleFieldNames(content: ContentForm): string[] {
+  return normalizeFields(content)
+    .filter((field) => field.type !== "hidden")
+    .map((field) => field.name);
+}
+
+/** The form's nearest site, or for a form outside any site the request's */
+function getFormSite(content: ContentForm): Site<unknown> | null {
+  return getSiteOfContent({ key: content._id }) ?? getSite();
 }
 
 /**

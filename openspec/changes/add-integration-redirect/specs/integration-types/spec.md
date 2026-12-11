@@ -4,7 +4,7 @@
 
 ### Requirement: Typing the submission event
 
-The package SHALL export the type of the submission event's data: submission id, site id, form id, branch, user key, the integration, the field definitions and the submitted values. The submission id SHALL be optional in the type, so listeners also compile against events from older versions. The type of the submitted values SHALL be a parameter, so an integration can name the fields it expects. `post`'s request type SHALL carry the submission id too, in `form.submissionId`, also optional, since a forms application with the submit hook but without submission ids calls `post` without it.
+The package SHALL export the type of the submission event's data: submission id, site id, form id, branch, user key, the integration, the field definitions and the submitted values. The type of the submitted values SHALL be a parameter, so an integration can name the fields it expects. `post`'s request type SHALL carry the submission id in `form.submissionId`. In both, the submission id SHALL be optional, since older versions of the forms application do not send it.
 
 #### Scenario: Listener typed with the package
 

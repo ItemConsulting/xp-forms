@@ -109,16 +109,21 @@ The `post` function SHALL return a response shaped like an XP controller's respo
 
 ### Requirement: General message for a failure without details
 
-When `post` fails with a readable response that has neither a message nor field errors, the submission SHALL fail with the general localized message, as when `post` throws.
+When `post` fails with a readable response that has neither a message nor field errors, the submission SHALL fail with the general localized message, as when `post` throws. An empty message SHALL count as no message.
 
 #### Scenario: Failure without a message or errors
 
 - **WHEN** `post` returns `{ status: 400 }`
 - **THEN** the submission fails with the general localized message, and nothing is logged
 
+#### Scenario: Empty message
+
+- **WHEN** `post` returns `{ status: 400, body: { message: "" } }`
+- **THEN** the submission fails with the general localized message, in the part and in the submit API alike
+
 ### Requirement: Submit hook failure
 
-When `post` fails, the forms application SHALL NOT emit the submission event and SHALL keep the user's answers. When `post` throws, or returns a response it cannot read (a status outside 200–599, a failure body that is not an object, a non-string message, or errors not given as lists of strings per field), the submission SHALL fail with a general localized message, and the error SHALL be logged with the integration's id.
+When `post` fails, the forms application SHALL NOT emit the submission event and SHALL keep the user's answers. When `post` throws, or returns a response it cannot read (a status that is not a whole number from 200 to 599, a failure body that is not an object, a non-string message, or errors not given as lists of strings per field), the submission SHALL fail with a general localized message, and the error SHALL be logged with the integration's id.
 
 #### Scenario: Function throws
 
@@ -127,7 +132,7 @@ When `post` fails, the forms application SHALL NOT emit the submission event and
 
 #### Scenario: Unreadable response
 
-- **WHEN** `post` returns `{ status: "ok" }` or `{ status: 400, body: { errors: { email: "taken" } } }`
+- **WHEN** `post` returns `{ status: "ok" }`, `{ status: 404.5 }` or `{ status: 400, body: { errors: { email: "taken" } } }`
 - **THEN** the submission fails with the general message and the error is logged
 
 #### Scenario: Headless frontend gets the failure

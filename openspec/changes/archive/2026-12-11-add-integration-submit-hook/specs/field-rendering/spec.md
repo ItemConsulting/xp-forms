@@ -4,7 +4,7 @@
 
 ### Requirement: Messages without a link in the error summary
 
-The error summary SHALL also show a message that is not tied to a field, such as one from the integration's `post`, first and without a link. An error for a name that is not a visible field of the form, such as the Turnstile error or an error for a hidden field, SHALL be listed without a link. A page with only such a message SHALL still have a summary.
+The error summary SHALL also show a message that is not tied to a field, such as one from the integration's `post`, first and without a link. An error for a name that is not a visible field of the form, such as the Turnstile error or an error for a hidden field, SHALL be listed without a link, since there is no field on the page for a link to lead to. These are the only entries in the summary without a link. A page with only such a message SHALL still have a summary.
 
 #### Scenario: Message from the integration
 

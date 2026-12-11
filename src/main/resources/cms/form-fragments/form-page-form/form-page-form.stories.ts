@@ -86,3 +86,33 @@ export const formPageWithError = meta.story({
     ],
   },
 });
+
+// The last form page sends the form when there is no review page. An error for a field on page 1 links to page 1.
+export const lastFormPageWithErrorOnEarlierPage = meta.story({
+  args: {
+    headingLevelInt: 2,
+    title: "About your order",
+    submitButtonText: "Send",
+    frameId: "frame",
+    pageId: "page-2",
+    backUrl: "?page=1",
+    spamPreventionConfig: {
+      type: "none",
+    },
+    errors: {
+      email: ["This email address is already registered"],
+    },
+    errorLinks: {
+      email: "?page=1#page-1-email",
+    },
+    fields: [
+      {
+        type: "textarea",
+        id: "page-2-comment",
+        label: "Comment",
+        name: "comment",
+        required: false,
+      },
+    ],
+  },
+});

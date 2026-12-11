@@ -1,4 +1,12 @@
-import type { Integration, ReferenceSchema } from "@item-enonic-types/lib-forms";
+import type { ScriptValue } from "@enonic-types/core";
+import type {
+  FormSubmitRequest,
+  FormSubmitResponse,
+  Integration,
+  ReferenceSchema,
+  SubmittedValues,
+} from "@item-enonic-types/lib-forms";
+import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { AssertAssignable } from "/lib/forms/types";
 
 /**
@@ -20,6 +28,15 @@ export type FormType = {
   jsonSchema?: ReferenceSchema;
 };
 
+/** The submitted form, as `post` gets it in `req.form` */
+export type SubmitForm = FormSubmitRequest["form"];
+
+/*
+  What the bean gives back from `post`: what it returned (typed by the package, but not checked, so it is read as
+  unknown), null when it returned nothing or there is no `post`, or the marker for a `post` that threw.
+*/
+type PostSubmissionRaw = FormSubmitResponse | { threw: true } | null;
+
 type FormTypeRaw = {
   integration: AppIntegration;
   jsonSchema?: ReferenceSchema | Record<string, never>;
@@ -35,6 +52,7 @@ const extensionsBean = __.newBean<{
   getIntegrations(formId: string | null): AppIntegration[];
   getPrepopulationValues(id: string, formId: string | null): Record<string, unknown> | undefined;
   getFormType(id: string, formId: string | null): FormTypeRaw | null;
+  postSubmission(id: string, formId: string, params: ScriptValue, form: ScriptValue): PostSubmissionRaw;
 }>("no.item.forms.ExtensionsBean");
 
 export function getIntegrations(formId?: string): AppIntegration[] {
@@ -59,4 +77,128 @@ export function getFormType(id: string | undefined, formId: string): FormType | 
             : undefined,
       }
     : undefined;
+}
+
+/**
+ * What came of a submission's `post`. A failure has the status to answer with, and the message and field errors to
+ * show. `showGeneralMessage` is set when it has neither, so the caller shows the general message in their place.
+ * `problem` says why a response could not be read.
+ */
+export type SubmitOutcome = { ok: true } | SubmitFailure;
+
+export type SubmitFailure = {
+  ok: false;
+  status: number;
+  message?: string;
+  errors: Errors;
+  showGeneralMessage: boolean;
+  problem?: string;
+};
+
+/**
+ * Calls the `post` of the form's integration with the submission, and returns what came of it. A response that cannot
+ * be read is logged here with the integration's id. One that threw has been logged by the bean.
+ */
+export function postSubmission(
+  integrationId: string,
+  formId: string,
+  params: SubmittedValues,
+  form: SubmitForm,
+): SubmitOutcome {
+  const outcome = toSubmitOutcome(
+    __.toNativeObject(
+      extensionsBean.postSubmission(integrationId, formId, __.toScriptValue(params), __.toScriptValue(form)),
+    ),
+  );
+
+  if (!outcome.ok && outcome.problem) {
+    log.error(
+      `The post function of the form type ${integrationId} returned a response that cannot be read: ${outcome.problem}`,
+    );
+  }
+
+  return outcome;
+}
+
+const UNREADABLE_STATUS = 500;
+
+/**
+ * Reads what `post` returned, as the bean gives it. Nothing, or a status from 200 to 399 (or none), is a success, and
+ * the body of a success is ignored. A status from 400 to 599 is a failure, with the body's message and errors. A
+ * response that throws or cannot be read is a failure with status 500, without a message.
+ */
+export function toSubmitOutcome(raw: unknown): SubmitOutcome {
+  if (raw === undefined || raw === null) {
+    return { ok: true };
+  }
+
+  if (!isRecord(raw)) {
+    return unreadable("the response is not an object");
+  }
+
+  if (raw.threw === true) {
+    return toFailure(UNREADABLE_STATUS, undefined, {});
+  }
+
+  if (raw.status !== undefined && typeof raw.status !== "number") {
+    return unreadable("status is not a number");
+  }
+
+  const status = raw.status ?? 200;
+
+  // NaN and fractions fail the whole-number check, since NaN % 1 is NaN
+  if (status % 1 !== 0 || status < 200 || status > 599) {
+    return unreadable(`status ${status} is not a whole number from 200 to 599`);
+  }
+
+  return status < 400 ? { ok: true } : readFailure(status, raw.body);
+}
+
+function readFailure(status: number, body: unknown): SubmitOutcome {
+  if (body === undefined || body === null) {
+    return toFailure(status, undefined, {});
+  }
+
+  if (!isRecord(body)) {
+    return unreadable("the body of a failure is not an object");
+  }
+
+  if (body.message !== undefined && typeof body.message !== "string") {
+    return unreadable("body.message is not a text");
+  }
+
+  if (body.errors !== undefined && !isErrors(body.errors)) {
+    return unreadable("body.errors is not a list of texts per field name");
+  }
+
+  // An empty message is no message
+  return toFailure(status, body.message || undefined, body.errors ?? {});
+}
+
+function toFailure(status: number, message: string | undefined, errors: Errors): SubmitFailure {
+  return {
+    ok: false,
+    status,
+    message,
+    errors,
+    showGeneralMessage: !message && Object.keys(errors).length === 0,
+  };
+}
+
+function unreadable(problem: string): SubmitFailure {
+  return { ...toFailure(UNREADABLE_STATUS, undefined, {}), problem };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isErrors(value: unknown): value is Errors {
+  return (
+    isRecord(value) &&
+    Object.keys(value).every((name) => {
+      const messages = value[name];
+      return Array.isArray(messages) && messages.every((message) => typeof message === "string");
+    })
+  );
 }

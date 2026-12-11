@@ -15,6 +15,10 @@
 [#-- @ftlvariable name="field.valuesResolved" type="java.util.List<String>" --]
 [#-- @ftlvariable name="submitButtonText" type="String" --]
 [#-- @ftlvariable name="errors" type="java.util.Map" --]
+[#-- @ftlvariable name="errorLinks" type="java.util.Map" --]
+[#-- @ftlvariable name="message" type="String" --]
+[#-- @ftlvariable name="submitFailed" type="Boolean" --]
+[#-- @ftlvariable name="unlinkedErrors" type="java.util.Map" --]
 [#-- @ftlvariable name="pageId" type="String" --]
 [#-- @ftlvariable name="spamPreventionConfig" type="java.util.Map" --]
 
@@ -41,7 +45,13 @@
       </a>
 
       [#-- After the back link and before the title, as on a form page --]
-      [@ErrorSummary.render errors pageId errorLinks!{} /]
+      [@ErrorSummary.render
+        errors=errors
+        pageId=pageId
+        links=errorLinks!{}
+        message=message!""
+        submitFailed=submitFailed!false
+        unlinkedErrors=unlinkedErrors!{} /]
 
       [#-- The size follows the level, so the titles of all pages look the same.
          "?c" keeps the digit from being written in the numerals of the content language. --]

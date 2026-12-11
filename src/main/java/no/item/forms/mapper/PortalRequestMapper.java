@@ -20,6 +20,8 @@ public final class PortalRequestMapper
 
     private final List<String> locales;
 
+    private final Map<String, ?> params;
+
     /**
      * With a locale, the request is given as one that accepts only that language: its
      * Accept-Language header and its locales name only that language. The headers are copied for
@@ -27,7 +29,19 @@ public final class PortalRequestMapper
      */
     public PortalRequestMapper( final PortalRequest request, final Locale locale )
     {
+        this( request, locale, null );
+    }
+
+    /**
+     * With params, the request is given with those params in place of its own, and without its body
+     * and content type, which for a form post are its own params as a string. They are replaced here
+     * rather than on the request, since a copy of a request shares its params with the request it was
+     * copied from. Each value is a string or a list of strings.
+     */
+    public PortalRequestMapper( final PortalRequest request, final Locale locale, final Map<String, ?> params )
+    {
         this.request = request;
+        this.params = params;
 
         if ( locale == null )
         {
@@ -77,8 +91,7 @@ public final class PortalRequestMapper
             gen.value( "contextPath", this.request.getContextPath() );
         }
 
-        serializeBody( gen );
-        MapperHelper.serializeMultimap( "params", gen, this.request.getParams().asMap() );
+        serializeBodyAndParams( gen );
         gen.value( "headers", this.headers );
         gen.value( "getHeader", (Function<String, String>) this.headers::get );
         gen.value( "cookies", this.request.getCookies() );
@@ -99,14 +112,20 @@ public final class PortalRequestMapper
         return locales == null ? List.of() : locales.stream().map( Locale::toLanguageTag ).toList();
     }
 
-    private void serializeBody( final MapGenerator gen )
+    private void serializeBodyAndParams( final MapGenerator gen )
     {
-        if ( this.request.getContentType() == null )
+        if ( this.params != null )
         {
+            MapMapper.serializeMap( gen, "params", this.params );
             return;
         }
 
-        gen.value( "contentType", this.request.getContentType() );
-        gen.value( "body", this.request.getBodyAsString() );
+        if ( this.request.getContentType() != null )
+        {
+            gen.value( "contentType", this.request.getContentType() );
+            gen.value( "body", this.request.getBodyAsString() );
+        }
+
+        MapperHelper.serializeMultimap( "params", gen, this.request.getParams().asMap() );
     }
 }

@@ -35,9 +35,15 @@ fields must be configured in the site config for the xp-forms app:
 
 ### Listening for form submissions
 
-You can add an event listener to your applications _main.ts_ file to handle form submissions. Type the event data with
-`FormEvent` from [`@item-enonic-types/lib-forms`](packages/lib-forms/README.md) (`npm install --save-dev
-@item-enonic-types/lib-forms`), and name the fields your form type expects with its type parameter.
+Once a form has been sent, an event is emitted with its values. The event is for observers, such as logging or
+notifying someone: it comes only after the form's integration has accepted the submission in its `post` function (see
+[Handling the submission](#handling-the-submission)), or right away for a form without an integration, and nothing a
+listener does can make the submission fail. To send the answers to an API, and tell the user when it refuses them, use
+`post` instead.
+
+Add an event listener to your application's _main.ts_ file. Type the event data with `FormEvent` from
+[`@item-enonic-types/lib-forms`](packages/lib-forms/README.md) (`npm install --save-dev @item-enonic-types/lib-forms`),
+and name the fields your form type expects with its type parameter.
 
 ```typescript
 import type { FormEvent } from "@item-enonic-types/lib-forms";
@@ -70,10 +76,13 @@ necessary to include in the form.
 
 In your application create a file _forms/forms.ts_ that exports the `extensions` function. Type it with `Extensions`
 from [`@item-enonic-types/lib-forms`](packages/lib-forms/README.md), and annotate each form type it returns with
-`satisfies FormExtensions`, so a misspelled member does not compile.
+`satisfies FormExtension`, so a misspelled member does not compile.
+
+The email form type that comes with this application is written the same way, and is a complete example of a form type
+with a `post` function: [_src/main/resources/forms/email/index.ts_](src/main/resources/forms/email/index.ts).
 
 ```typescript
-import type { Extensions, FormExtensions, ReferenceSchema } from "@item-enonic-types/lib-forms";
+import type { Extensions, FormExtension, ReferenceSchema } from "@item-enonic-types/lib-forms";
 
 const EMAIL_FORM_RESULT_SCHEMA: ReferenceSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -109,8 +118,99 @@ export const extensions: Extensions = () =>
         email: "this.is@my.email",
       };
     },
-  }) satisfies FormExtensions;
+  }) satisfies FormExtension;
 ```
+
+Every function of a form type (`values`, `post`, and `extensions` itself) runs with the form as the current content:
+`getContent()`, `getSite()` and `getSiteConfig()` from `/lib/xp/portal` give the form, the form's site and your
+application's config on that site. That holds wherever the form is shown or sent: on its own page, in a form picker
+(also one on another site), through the submit API, and when the form is checked as it is saved. The "Form type"
+selector in Content Studio lists the form types without a form, in the context it is called in. A form outside any site
+keeps the site of the request.
+
+#### Handling the submission
+
+Give a form type a `post` function to handle its forms' submissions: to send the answers to an API, and to refuse them
+with a message the user sees. It is shaped like the `post` of an XP controller. It is called once a form using the form
+type is sent, after its values have passed validation and spam prevention, and before the
+[submission event](#listening-for-form-submissions).
+
+```typescript
+import type { Extensions, FormExtension, FormSubmitRequest, FormSubmitResponse } from "@item-enonic-types/lib-forms";
+import { request } from "/lib/http-client";
+
+type RegistrationValues = {
+  name: string;
+  email: string;
+};
+
+export const extensions: Extensions = () =>
+  ({
+    id: "registration",
+    displayName: "Registration",
+    post: (req: FormSubmitRequest<RegistrationValues>): FormSubmitResponse | undefined => {
+      const res = request({
+        url: "https://api.example.com/registrations",
+        method: "POST",
+        contentType: "application/json",
+        // Send the raw values: the value of each chosen option, not the text the user saw
+        body: JSON.stringify(req.params),
+        // Without timeouts, a slow API keeps the user waiting
+        connectionTimeout: 5000,
+        readTimeout: 10000,
+      });
+
+      if (res.status === 409) {
+        return { status: 409, body: { errors: { email: ["This email address is already registered"] } } };
+      }
+
+      if (res.status >= 400) {
+        return { status: 503, body: { message: "We could not register you. Try again later." } };
+      }
+
+      return undefined;
+    },
+  }) satisfies FormExtension;
+```
+
+`req` is the request the form was sent in, so `method`, `cookies`, `headers`, `branch` and `mode` are there as in a
+controller, with two changes:
+
+- **`params` holds the form's values, and nothing else**: the raw value of each of the form's fields, from every page
+  (also hidden fields and prepopulated values), with the value of each chosen option. Parameters that are not fields,
+  such as the page number and the spam prevention's fields, are left out, and so are `body` and `contentType`.
+- **`form` is the submitted form**, as in the submission event: `siteId`, `formId`, `branch`, `userKey`, `integration`,
+  `fields` and `values`. `form.values` has the same keys as `params`, with the text the user saw for each chosen option
+  in place of its value.
+
+When the form is sent through the [submit API](#sending-the-form), `req` is the request to the API: `path` is the API's
+path, and `cookies` and `headers` are those of whoever called it (the visitor's browser, or a frontend's server that
+forwards the submission). On both paths `Accept-Language` names the form's language when the form or its site has one,
+and is otherwise the caller's own.
+
+What `post` returns decides what happens:
+
+| `post` returns                                                 | The submission                                                                        |
+|----------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| nothing, or a `status` from 200 to 399 (or no `status`)        | succeeds. The event is emitted and the success page shown. A `body` is ignored.       |
+| a `status` from 400 to 599                                     | fails, with `body.message` and `body.errors` (messages keyed by field name)           |
+| a `status` from 400 to 599, without a message or field errors  | fails, with a general message                                                         |
+| something it cannot read, or `post` throws                     | fails, with a general message, and the problem is logged with the form type's id      |
+
+When a submission fails, the user sees the form again, with the answers kept, the message at the top of the error
+summary and each field error at its field (an error for a name that is not a visible field of the form is listed in the
+summary without a link), and no event is emitted. Messages are shown as text: markup in them is not rendered. Other
+members of an XP response (`contentType`, `headers`, `cookies`) are ignored, and `redirect` is reserved for a later
+version.
+
+Write texts from `post` in the form's language: `req.locales` and the `Accept-Language` header name it (the form's
+language, then its site's), so `localize` from `/lib/xp/i18n` can be given `req.locales[0]`. In a form picker, the heading of the error summary and the general message
+follow the language of the picker's page, while validation and Turnstile messages follow the form's language, then the
+picker's site's, so the texts on one page can differ in language.
+
+> [!NOTE]
+> A user who sends a form twice, such as by double-clicking the submit button, can call `post` twice with the same
+> answers. A later version will give each submission an id to tell them apart.
 
 ## Headless frontends
 
@@ -242,13 +342,20 @@ these cannot be published.
 
 Post the values of **every page** to `submitUrl` as form parameters
 (`application/x-www-form-urlencoded`). The URL ends in the form's `_id`, so the values are all that
-is sent. The API validates them against the schema of every page, then sends the same `form.submit`
-event as the `form-view` part.
+is sent. The API validates them against the schema of every page, calls the `post` of the form's
+integration (see [Handling the submission](#handling-the-submission)), and when it accepts them sends the
+same `form.submit` event as the `form-view` part.
 
-| Response                                     | Meaning                                    |
-|----------------------------------------------|--------------------------------------------|
-| `200 {"status": "submitted"}`                | The form has been sent.                    |
-| `400 {"status": "invalid", "errors": {...}}` | Validation messages, keyed by field name.  |
+| Response                                                         | Meaning                                                                                   |
+|------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| `200 {"status": "submitted"}`                                    | The form has been sent.                                                                   |
+| `400 {"status": "invalid", "errors": {...}}`                     | Validation messages, keyed by field name. Let the visitor fix the answers.                |
+| `4xx/5xx {"status": "failed", "message": "...", "errors": {...}}` | The integration refused the answers, or could not take them. No event has been sent.       |
+
+A `failed` answer has the status the integration's `post` gave (500 when it threw or gave a response that
+cannot be read). Show `message` to the visitor, and each of `errors` (keyed by field name) at its field.
+Either can be left out: `errors` when there are none, and `message` when the integration gave only field
+errors. When it gave neither, `message` is a general one in the form's language. Show both as text.
 
 The spam prevention chosen in the site configuration applies to the `submit` API too. `spamPrevention`
 on the form tells the frontend which one, with what it needs to render it:

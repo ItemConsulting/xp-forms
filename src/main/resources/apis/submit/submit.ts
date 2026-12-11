@@ -3,11 +3,11 @@ import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
-import { getFormType } from "/lib/forms/extensions";
+import { getFormType, type SubmitFailure } from "/lib/forms/extensions";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
 import { getLocale } from "/lib/forms/locale";
 import { getSpamPreventionType } from "/lib/forms/spam-prevention";
-import { sendFormEvent, validatePages } from "/lib/forms/submission";
+import { postToIntegration, sendFormEvent, validatePages } from "/lib/forms/submission";
 import { FIELD_TURNSTILE_RESPONSE, verifyTurnstile } from "/lib/forms/turnstile";
 import { get as getOne, getSite as getSiteOfContent } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
@@ -31,6 +31,9 @@ import { getSite, getSiteConfig } from "/lib/xp/portal";
 export type SubmitResult =
   // The values did not pass validation. The messages are keyed by field name.
   | { status: "invalid"; errors: Errors }
+  // The form's integration refused the values in its `post`, or could not take them. `message` is shown to the visitor
+  // and `errors` are keyed by field name. With neither from the integration, `message` is a general one.
+  | { status: "failed"; message?: string; errors?: Errors }
   // The form has been sent
   | { status: "submitted" };
 
@@ -76,9 +79,25 @@ export function POST(req: Request<{ params: SubmittedValues }>): Response {
     return json(200, { status: "submitted" });
   }
 
+  // A form without an integration, or whose integration is not found, is sent without asking one
+  const outcome = formType ? postToIntegration(req, site, content, values, formType.integration) : undefined;
+
+  if (outcome && !outcome.ok) {
+    return json(outcome.status, toFailedResult(outcome, localize({ key: "part.formView.submitFailed", locale })));
+  }
+
   sendFormEvent(req, site, content, values, formType?.integration);
 
   return json(200, { status: "submitted" });
+}
+
+/** The answer to a failed `post`: its message and errors, or the general message when it gave neither */
+function toFailedResult(outcome: SubmitFailure, generalMessage: string): SubmitResult {
+  return {
+    status: "failed",
+    message: outcome.showGeneralMessage ? generalMessage : outcome.message,
+    errors: Object.keys(outcome.errors).length > 0 ? outcome.errors : undefined,
+  };
 }
 
 /** The segment of the path after the API's name, or undefined when there is none */

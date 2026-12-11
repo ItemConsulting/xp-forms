@@ -1,10 +1,12 @@
-import { process as processFields } from "/cms/form-fragments/fields/fields";
-import type { Errors } from "/cms/partials/error-summary/error-summary";
+import { getErrorLinks, process as processFields } from "/cms/form-fragments/fields/fields";
 import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
+import { forceArray } from "/lib/forms/arrays";
+import type { ContentForm } from "/lib/forms/contents";
+import type { PageErrors } from "/lib/forms/page-errors";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
-import { type Content, pageUrl, processHtml } from "/lib/xp/portal";
+import { pageUrl, processHtml } from "/lib/xp/portal";
 import type { FormPageForm as FormPageFormRaw } from ".";
 import type { HeadingLevel, PageForm } from "./form-page-form.freemarker";
 
@@ -12,8 +14,9 @@ export type ProcessParams = {
   locale: string;
   partId: string;
   values: SubmittedValues;
-  errors: Errors;
-  content: Content;
+  /** The errors linked to fields, the errors without a link, the message and the general failure message */
+  pageErrors: PageErrors;
+  content: ContentForm;
   pageNumber: number;
   headingLevel: HeadingLevel;
   spamPreventionConfig: SpamPreventionConfig;
@@ -30,6 +33,7 @@ export function process(raw: FormPageFormRaw, params: ProcessParams): string {
   const pageId = `${params.partId}-page-${params.pageNumber}`;
 
   return render<PageForm>(view, {
+    ...params.pageErrors,
     frameId: params.embedded ? "_top" : `${params.partId}-frame`,
     pageId,
     title: params.embedded ? undefined : raw.title,
@@ -45,7 +49,10 @@ export function process(raw: FormPageFormRaw, params: ProcessParams): string {
         key: "part.formView.submit",
         locale: params.locale,
       }),
-    errors: params.errors,
+    // The last form page sends the form when there is no review page, and errors for fields on earlier pages link there
+    errorLinks: isSubmitPage(params.content, params.pageNumber)
+      ? getErrorLinks(params.content, params.partId, params.pageNumber)
+      : {},
     fields: processFields(raw, pageId, params.values),
     spamPreventionConfig: params.spamPreventionConfig,
     backUrl:
@@ -58,4 +65,10 @@ export function process(raw: FormPageFormRaw, params: ProcessParams): string {
           })
         : undefined,
   });
+}
+
+function isSubmitPage(content: ContentForm, pageNumber: number): boolean {
+  return (
+    content.data.reviewPage?._selected !== "showReviewPage" && pageNumber === forceArray(content.data.pages).length
+  );
 }

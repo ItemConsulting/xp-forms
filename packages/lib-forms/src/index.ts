@@ -8,19 +8,19 @@ import type { Request } from "@enonic-types/core";
  * integrations for different sites.
  *
  * TypeScript does not check the object a function returns for members it does not know, so annotate each returned
- * definition with `satisfies FormExtensions` to catch a misspelled member:
+ * definition with `satisfies FormExtension` to catch a misspelled member:
  *
  * ```ts
  * export const extensions: Extensions = (req) => ({
  *   id: "email",
  *   displayName: "Email",
- * }) satisfies FormExtensions;
+ * }) satisfies FormExtension;
  * ```
  */
-export type Extensions = (req: Request) => FormExtensions | FormExtensions[];
+export type Extensions = (req: Request) => FormExtension | FormExtension[];
 
 /** An integration definition, one of the form types an editor can choose for a form. */
-export type FormExtensions = {
+export type FormExtension = {
   /**
    * Unique within the application. The forms application identifies the integration by its full id,
    * `<application key>:<id>`, which is stored on the form and included in the submission event.
@@ -44,6 +44,71 @@ export type FormExtensions = {
    * user has entered take precedence.
    */
   values?: () => Record<string, unknown> | undefined;
+
+  /**
+   * The submit hook: called when a form using the integration is submitted, after its values have passed validation
+   * and spam prevention, and before the submission event. It runs in the form's context: `getContent()`, `getSite()`
+   * and `getSiteConfig()` give the form, its site and the application's config there.
+   *
+   * Return nothing, or a status from 200 to 399, to let the submission succeed. A status from 400 to 599 makes it
+   * fail: the user is shown the form again, with `body.message` and `body.errors`, and no event is sent. A function
+   * that throws fails the submission with a general message.
+   *
+   * Declared as a method, so that a `post` whose request names its fields, typed with
+   * `FormSubmitRequest<{ subject: string }>`, is accepted.
+   */
+  post?(req: FormSubmitRequest): FormSubmitResponse | undefined;
+};
+
+/**
+ * The request `post` gets: the request the form was posted in, as an XP controller gets it, with `params` replaced by
+ * the form's values and the submitted form added as `form`.
+ *
+ * Name the fields the integration expects with `Values`, such as `FormSubmitRequest<{ subject: string }>`.
+ */
+export type FormSubmitRequest<Values extends { [Name in keyof Values]: SubmittedValue } = SubmittedValues> = Request & {
+  /** The raw value of each of the form's fields, from every page: option values, not the texts the user saw */
+  params: SubmittedValues;
+
+  /** The submitted form, as in the submission event */
+  form: {
+    siteId: string;
+    /** The id of the form content */
+    formId: string;
+    /** The branch the form was submitted in */
+    branch?: string;
+    /** The key of the logged-in user who submitted the form, if any */
+    userKey?: string;
+    /** The integration the form is sent to */
+    integration: Integration;
+    /** The fields of the form, from every page */
+    fields: FormField[];
+    /** The submitted values keyed by field name, with the value of each option replaced by the text the user saw */
+    values: Values;
+  };
+};
+
+/**
+ * What `post` returns. Every member is optional, and other members are ignored.
+ *
+ * ```ts
+ * return { status: 409, body: { errors: { email: ["The email is already registered"] } } };
+ * ```
+ */
+export type FormSubmitResponse = {
+  /** 200–399 lets the submission succeed (the default), 400–599 makes it fail */
+  status?: number;
+
+  /** Reserved for a later version. Not used yet. */
+  redirect?: string;
+
+  /** The body of a failure. The body of a success is ignored. */
+  body?: {
+    /** Shown to the user at the top of the error summary, as text */
+    message?: string;
+    /** Messages keyed by field name, shown at the fields and in the error summary, as text */
+    errors?: Record<string, string[]>;
+  };
 };
 
 /** The integration a form is sent to, as the forms application names it in the submission event. */

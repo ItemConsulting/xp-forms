@@ -29,7 +29,7 @@ None.
 ## Impact
 
 - **Order of the integration changes**: `add-integration-types-package`, `add-integration-submit-hook`, `add-integration-redirect`, `add-integration-review-transform`. This change is applied last.
-- **Integration API** (`FormExtensions` in `packages/lib-forms`, from `add-integration-types-package`): new optional member and its `ReviewRow`/`ReviewInput` types, backwards compatible.
+- **Integration API** (`FormExtension` in `packages/lib-forms`, from `add-integration-types-package`): new optional member and its `ReviewRow`/`ReviewInput` types, backwards compatible.
 - **Extension loader** (`ExtensionsBean.java`, `FormTypes.java`): a new call that invokes the integration's `review` function with an argument, through `FormTypes.callMember`, which `add-integration-submit-hook` adds for `post`.
 - **Review fragment** (`form-page-review.ts`, `form-page-review.freemarker.ts`, `form-page-review.ftlh`): the answers are built as a flat list of rows, passed through the integration, grouped into sections, then rendered; the hidden inputs are built from a separate list of every field, so what `review` drops is still posted.
 - **Overlap with `add-integration-submit-hook`**: both add a member to the integration definition. This change's MODIFIED "Integration definition" requirement lists both `post` and `review`, so it is archived after that change.

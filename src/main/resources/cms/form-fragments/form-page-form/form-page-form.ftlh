@@ -1,6 +1,10 @@
 [#-- @ftlvariable name="frameId" type="String" --]
 [#-- @ftlvariable name="pageId" type="String" --]
 [#-- @ftlvariable name="errors" type="java.util.Map" --]
+[#-- @ftlvariable name="errorLinks" type="java.util.Map" --]
+[#-- @ftlvariable name="message" type="String" --]
+[#-- @ftlvariable name="submitFailed" type="Boolean" --]
+[#-- @ftlvariable name="unlinkedErrors" type="java.util.Map" --]
 [#-- @ftlvariable name="backUrl" type="String" --]
 [#-- @ftlvariable name="title" type="String" --]
 [#-- @ftlvariable name="headingLevelInt" type="Integer" --]
@@ -24,7 +28,13 @@
     </a>
   [/#if]
 
-  [@ErrorSummary.render errors pageId /]
+  [@ErrorSummary.render
+    errors=errors
+    pageId=pageId
+    links=errorLinks!{}
+    message=message!""
+    submitFailed=submitFailed!false
+    unlinkedErrors=unlinkedErrors!{} /]
 
   [#if title?has_content || text?has_content]
     <div class="html-area">

@@ -12,7 +12,7 @@ The package `@item-enonic-types/lib-forms` SHALL contain only TypeScript type de
 
 #### Scenario: Type import is erased
 
-- **WHEN** an integration's `forms/forms.ts` has `import type { FormExtensions } from "@item-enonic-types/lib-forms"` and is compiled
+- **WHEN** an integration's `forms/forms.ts` has `import type { FormExtension } from "@item-enonic-types/lib-forms"` and is compiled
 - **THEN** the compiled `forms/forms.js` contains no import or require of the package
 
 #### Scenario: Package contents
@@ -22,7 +22,7 @@ The package `@item-enonic-types/lib-forms` SHALL contain only TypeScript type de
 
 ### Requirement: Typing the integration definition
 
-The package SHALL export a type for the `extensions` function, taking the request and returning one integration definition or an array of them, and a type for the definition with a required `id` and `displayName` and an optional `description`, `jsonSchema` and `values` function.
+The package SHALL export a type for the `extensions` function, taking the request and returning one integration definition or an array of them, and a type for the definition with a required `id` and `displayName` and an optional `description`, `jsonSchema`, `values` function and `post` function. It SHALL also export the types of `post`'s request and response.
 
 #### Scenario: Valid definition compiles
 
@@ -43,6 +43,16 @@ The package SHALL export a type for the `extensions` function, taking the reques
 
 - **WHEN** an `extensions` function typed with the package returns an array of two definitions
 - **THEN** it compiles
+
+#### Scenario: Submit hook typed with the package
+
+- **WHEN** a definition typed with the package has a `post` that reads `req.params.email` and `req.form.formId` and returns `{ status: 400, body: { errors: { email: ["taken"] } } }`
+- **THEN** it compiles
+
+#### Scenario: Hook response with no known member
+
+- **WHEN** a `post` typed with the package returns `{ stauts: 400 }`, which has none of the response's members
+- **THEN** it does not compile
 
 ### Requirement: Typing the reference schema
 

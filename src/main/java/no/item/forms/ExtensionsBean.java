@@ -10,13 +10,17 @@ import com.enonic.xp.script.bean.ScriptBean;
 import no.item.forms.mapper.FormTypeMapper;
 import no.item.forms.mapper.IntegrationsMapper;
 import no.item.forms.mapper.MapMapper;
-import no.item.forms.record.ExtensionResult;
+import no.item.forms.mapper.SubmitRequestMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import java.util.Optional;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /** The form types for the scripts of this app. Each method takes the id of the form, or null. */
 public class ExtensionsBean implements ScriptBean {
+  private static final Logger LOG = LoggerFactory.getLogger(ExtensionsBean.class);
+
   private FormTypes formTypes;
 
   @Override
@@ -42,25 +46,42 @@ public class ExtensionsBean implements ScriptBean {
             .orElse(null);
   }
 
+  // Called in the same run as extensions(req), so values() runs with the form and its site in the request
   public Object getPrepopulationValues(String id, String formId) {
-    return formTypes.get(id, formId)
-            .map(ExtensionResult::value)
-            .filter(ScriptValue::isObject)
-            .flatMap(obj -> executeMemberFunction(obj, "values"))
+    return formTypes.callMember(id, formId, "values", null)
             // values() may return undefined (or something that is not an object) to prepopulate nothing
             .filter(ScriptValue::isObject)
             .map(res -> new MapMapper(res.getMap()))
             .orElse(null);
   }
 
-  private Optional<ScriptValue> executeMemberFunction(ScriptValue obj, String functionName) {
-    ScriptValue func = obj.getMember(functionName);
+  /*
+    Calls the `post` function of the form type with the submission: `params` (the form's raw values) and `form` (see
+    FormSubmitRequest in packages/lib-forms). Returns what it returned, null when it returned nothing or the form type
+    has no `post`, or `{ threw: true }` when it threw, which is logged here with the form type's id.
+  */
+  public Object postSubmission(String id, String formId, ScriptValue params, ScriptValue form) {
+    Map<String, Object> paramsMap = params != null && params.isObject() ? params.getMap() : Map.of();
+    Map<String, Object> formMap = form != null && form.isObject() ? form.getMap() : Map.of();
 
-    if (func != null && func.isFunction()) {
-      // call() gives null when the function returns undefined or null
-      return Optional.ofNullable(func.call());
+    try {
+      return formTypes.callMember(id, formId, "post", (request, locale) -> new SubmitRequestMapper(request, locale, paramsMap, formMap))
+              .map(ExtensionsBean::toResult)
+              .orElse(null);
+    } catch (Exception e) {
+      LOG.error("The post function of the form type {} threw", id, e);
+      return new MapMapper(Map.of("threw", true));
+    }
+  }
+
+  // What a function returned, for the scripts of this app: an object or a list as a copy, anything else as it is
+  private static Object toResult(ScriptValue value) {
+    if (value.isObject()) {
+      return new MapMapper(value.getMap());
+    } else if (value.isArray()) {
+      return value.getList();
     } else {
-      return Optional.empty();
+      return value.getValue();
     }
   }
 }

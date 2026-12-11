@@ -5,7 +5,7 @@
 */
 import type { Request } from "@enonic-types/core";
 import { listener } from "@enonic-types/lib-event";
-import type { Extensions, FormEvent, FormExtensions, ReferenceSchema } from "./index";
+import type { Extensions, FormEvent, FormExtension, FormSubmitRequest, ReferenceSchema } from "./index";
 
 /* Typing the integration definition */
 
@@ -14,13 +14,13 @@ export const valid: Extensions = () => ({ id: "email", displayName: "Email", val
 
 // Missing display name
 // @ts-expect-error: `displayName` is required
-export const missingDisplayName: FormExtensions = { id: "email" };
+export const missingDisplayName: FormExtension = { id: "email" };
 
 // @ts-expect-error: `displayName` is required
 export const missingDisplayNameReturned: Extensions = () => ({ id: "email" });
 
 // Misspelled member, on a typed constant
-export const misspelledConstant: FormExtensions = {
+export const misspelledConstant: FormExtension = {
   id: "email",
   displayName: "Email",
   // @ts-expect-error: the member is `values`
@@ -34,13 +34,52 @@ export const misspelledSatisfies: Extensions = () =>
     displayName: "Email",
     // @ts-expect-error: the member is `values`
     value: () => ({ name: "Ola" }),
-  }) satisfies FormExtensions;
+  }) satisfies FormExtension;
 
 // Several definitions
 export const several: Extensions = (_req: Request) => [
   { id: "email", displayName: "Email" },
   { id: "api", displayName: "API" },
 ];
+
+// Submit hook typed with the package
+export const submitHook: Extensions = () => ({
+  id: "api",
+  displayName: "API",
+  post(req) {
+    return req.params.email === "taken@example.com" && req.form.formId
+      ? { status: 400, body: { errors: { email: ["taken"] } } }
+      : undefined;
+  },
+});
+
+// A hook that names the fields it expects
+export const submitHookWithValues: FormExtension = {
+  id: "api",
+  displayName: "API",
+  post(req: FormSubmitRequest<{ subject: string }>) {
+    return { status: 503, body: { message: `Could not send ${req.form.values.subject}` } };
+  },
+};
+
+// Hook response with no known member
+export const submitHookNoKnownMember: FormExtension = {
+  id: "api",
+  displayName: "API",
+  // @ts-expect-error: `stauts` is none of the response's members
+  post() {
+    return { stauts: 400 };
+  },
+};
+
+// One misspelled member beside a valid one compiles: a function's return value gets no excess-member check
+export const submitHookOneMisspelled: FormExtension = {
+  id: "api",
+  displayName: "API",
+  post() {
+    return { status: 400, bdoy: {} };
+  },
+};
 
 /* Typing the reference schema */
 

@@ -3,11 +3,11 @@ import { process as processFormPage } from "/cms/form-fragments/form-page-form/f
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import { process as processReviewPage } from "/cms/form-fragments/form-page-review/form-page-review";
 import { process as processSuccessPage } from "/cms/form-fragments/form-page-success/form-page-success";
-import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
+import type { PageErrors } from "/lib/forms/page-errors";
 import { partPathToId } from "/lib/forms/utils";
 
 export const RETURN_ALL_PAGES = -2;
@@ -19,7 +19,7 @@ type GetPagesParams = {
   part: PartComponent;
   content: ContentForm;
   values: SubmittedValues;
-  errors: Errors;
+  pageErrors: PageErrors;
   pageIndex: number;
   headingLevel: HeadingLevel;
   spamPreventionConfig: SpamPreventionConfig;
@@ -30,7 +30,7 @@ export function getPages({
   part,
   content,
   values,
-  errors,
+  pageErrors,
   pageIndex,
   headingLevel,
   spamPreventionConfig,
@@ -47,7 +47,7 @@ export function getPages({
         partId,
         locale,
         values,
-        errors,
+        pageErrors,
         content,
         pageNumber: index + 1,
         headingLevel,
@@ -65,7 +65,7 @@ export function getPages({
             isPreviewReviewPage,
             pageNumber: pageIndex + 1,
             headingLevel,
-            errors,
+            pageErrors,
             spamPreventionConfig,
           }),
         ]
@@ -90,7 +90,7 @@ export function getPages({
       isPreviewReviewPage,
       pageNumber: pageIndex + 1,
       headingLevel,
-      errors,
+      pageErrors,
       spamPreventionConfig,
     });
 
@@ -102,7 +102,7 @@ export function getPages({
         partId,
         locale,
         values,
-        errors,
+        pageErrors,
         content,
         pageNumber: pageIndex + 1,
         headingLevel,
