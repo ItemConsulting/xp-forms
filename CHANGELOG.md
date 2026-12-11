@@ -1,5 +1,30 @@
 # xp-forms
 
+## 1.0.0-beta.3
+
+### Minor Changes
+
+- e2451b3: Add a setting to the `form-picker-view` part for the heading level of the form picker's title (h1 or h2, default h2)
+- 4656d04: Publish the types for writing a form integration as the npm package `@item-enonic-types/lib-forms`, released with the
+  app and with the same version.
+  
+  An application that provides a form integration should import the types from it, instead of writing its own:
+  `Extensions` for the `extensions` function in _forms/forms.ts_, `FormExtensions` for each integration it returns (with
+  `satisfies FormExtensions`, so a misspelled member does not compile), `ReferenceSchema` for its `jsonSchema`, and
+  `FormEvent` for the data of the `custom.form.submit` event.
+  
+  ```bash
+  npm install --save-dev @item-enonic-types/lib-forms
+  ```
+  
+  The request passed to `extensions(req)` now has `locales`, as `Request` in `@enonic-types/core` declares it: the
+  languages the request accepts, or only the form's language when the form or its site has one.
+- d121a7b: Require a label for each form picker, the question shown above its options, and drop the "Choose form" default. A form picker saved without a label shows its radio buttons without a legend until an editor gives it one. **Breaking:** a form picker's `data.label` in Guillotine is now a nullable `String` with the label as the editor wrote it (`null` for a form picker saved without one), instead of a `String!` with "Choose form" filled in
+
+### Patch Changes
+
+- 7527bda: Leave out form picker options whose form or form picker is not published, or has been deleted: on the site, and in the form picker's `forms` in Guillotine. The value of each remaining option stays the same, so links to it keep working
+
 ## 1.0.0-beta.2
 
 ### Minor Changes
