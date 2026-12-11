@@ -1,5 +1,64 @@
 # xp-forms
 
+## 1.0.0-beta.4
+
+### Minor Changes
+
+- 8f5d6af: An integration's `post` can return a `redirect`, an absolute `http`/`https` URL or a path starting with `/`, to send the
+  user somewhere other than the success page, such as a payment page or the form's own preview of saved answers. Any other
+  value fails the submission. The `submit` API passes it on in its `submitted` answer. On a site that uses Turbo, the page
+  that sends a form whose integration has `post` makes a full page load.
+  
+  Each filled-in form gets a submission id, `req.form.submissionId` and `submissionId` in the submission event, carried in
+  a hidden `_submissionId` input (and taken from `_submissionId` by the `submit` API). `post` is called once per id: a
+  repeat (a double click, the back button, another node) gets the first outcome without calling `post` or sending the
+  event again, and a retry after a failure calls `post` again with the same id. A field named `_submissionId` is reported
+  when the form is saved. Repeated presses of a submit button are ignored in the browser, and Back after a submission shows
+  an empty form. The general failure message and the Turnstile message now say that the answers are kept.
+- ce91520: An integration can have a `review` function that decides what the review page and the read-only preview (`?page=0`)
+  list: it gets the answers as rows (section, name, label, raw values and shown texts), the form's values, locale and id,
+  and returns the rows to list instead, so it can combine rows (a date asked as day, month and year), drop, relabel and
+  reorder them, and move them between sections. It is display only: what is posted, validated, saved and sent in the event
+  is unchanged. Returning nothing lists the answers as before, and a `review` that throws or returns something that is not
+  a list of rows is logged and ignored. The package exports the `ReviewInput` and `ReviewRow` types.
+  
+  The template data of the review page has changed: `sections[].fields[]` is now `{ id, label, texts }`, and the hidden
+  inputs are written from a new `postedFields` list. A template that overrides `form-page-review.ftlh` must be updated.
+- 82bdb7e: A form integration can handle its forms' submissions in a `post(req)` function, shaped like an XP controller's `post`,
+  to send the answers to an API and refuse them with a message the user sees. It is called after validation and spam
+  prevention, and before the submission event, in the `form-view` part, the form picker and the `submit` API. `req.params`
+  holds the form's raw values, and `req.form` the submitted form, as in the event. Returning a status from 400 to 599
+  shows the user the form again with `body.message` and `body.errors`, with the answers kept and no event sent; the
+  `submit` API answers `{ "status": "failed", "message", "errors" }` with that status. The types are in
+  `@item-enonic-types/lib-forms` (`FormSubmitRequest`, `FormSubmitResponse`).
+  
+  Every function of an integration (`extensions`, `values` and `post`) now runs with the form as the current content, so
+  `getContent()`, `getSite()` and `getSiteConfig()` give the form, its site and the integration's config there, also in a
+  form picker on another site and in the `submit` API. The submission event's `siteId` is now the form's own site, also
+  when it is shown in a form picker on another site.
+- 82bdb7e: **Breaking:** forms whose integration is `no.ege.www:email` are no longer sent by email. The forms application used to
+  send them with its own email form type, from its listener for the submission event, which has been removed. The
+  application behind `no.ege.www:email` must give its integration a `post` function that sends the email (it can copy the
+  one of the email form type in _forms/forms.ts_), and be deployed before, or together with, this version.
+  
+  The built-in email form type now sends its email in `post`, in the request that submits the form, instead of from a
+  listener. When the mail service refuses the email, the user is told that the form could not be sent, and can try again
+  with the answers kept.
+- 82bdb7e: **Breaking:** the type of one form type in `@item-enonic-types/lib-forms` is renamed from `FormExtensions` to
+  `FormExtension`, since it describes a single integration. `Extensions` now returns `FormExtension | FormExtension[]`.
+  Replace `satisfies FormExtensions` with `satisfies FormExtension` in your form types.
+- ce91520: A new `review` API, mounted on the site beside `submit`, lists a form's answers as its review page would, for a frontend
+  that renders the form itself. The frontend posts the values of every page to it as form parameters, and gets the
+  sections and rows of the review page as JSON, with the form type's `review` applied. It sends nothing, and has no
+  interface texts. Guillotine gives its URL as `reviewUrl` on the form, beside `submitUrl`.
+
+### Patch Changes
+
+- d0efcd2: Fix anonymous visitors sharing saved answers. XP gives an anonymous visitor no session, so the answers of every
+  anonymous visitor to a form were saved under the same key, and one visitor could see and send the answers another had
+  given on earlier pages. The forms application now gives a visitor a session when it saves their answers, and a visitor
+  without one has no saved answers. Answers saved before the upgrade are not found afterwards; they expire within an hour.
+
 ## 1.0.0-beta.3
 
 ### Minor Changes
