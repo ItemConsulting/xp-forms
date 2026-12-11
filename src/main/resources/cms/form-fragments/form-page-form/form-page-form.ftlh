@@ -4,6 +4,7 @@
 [#-- @ftlvariable name="errorLinks" type="java.util.Map" --]
 [#-- @ftlvariable name="message" type="String" --]
 [#-- @ftlvariable name="submitFailed" type="Boolean" --]
+[#-- @ftlvariable name="turnstileFailed" type="Boolean" --]
 [#-- @ftlvariable name="unlinkedErrors" type="java.util.Map" --]
 [#-- @ftlvariable name="backUrl" type="String" --]
 [#-- @ftlvariable name="title" type="String" --]
@@ -11,6 +12,8 @@
 [#-- @ftlvariable name="text" type="String" --]
 [#-- @ftlvariable name="fields" type="java.util.List" --]
 [#-- @ftlvariable name="spamPreventionConfig" type="java.util.Map" --]
+[#-- @ftlvariable name="submissionId" type="String" --]
+[#-- @ftlvariable name="fullPageSubmit" type="Boolean" --]
 [#-- @ftlvariable name="submitButtonText" type="String" --]
 
 [#import "../input-text/input-text.ftlh" as Input]
@@ -19,9 +22,14 @@
 [#import "../input-checkboxes/input-checkboxes.ftlh" as Checkboxes]
 [#import "../input-radiobuttons/input-radiobuttons.ftlh" as RadioButtons]
 [#import "../../partials/error-summary/error-summary.ftlh" as ErrorSummary]
-[#import "../../partials/spam-prevention/spam-prevention.ftlh" as SpamPrevention]
+[#import "../../partials/submit-form/submit-form.ftlh" as SubmitForm]
 
-<form method="post" data-turbo-frame="${frameId}">
+[@SubmitForm.render
+  frameId=frameId
+  fullPageSubmit=fullPageSubmit!false
+  submissionId=submissionId
+  spamPreventionConfig=spamPreventionConfig
+  submitButtonText=submitButtonText]
   [#if backUrl?has_content]
     <a href="${backUrl}" rel="prev" class="ds-link" data-turbo-frame="_self">
       ${portal.localize("part.formView.back")}
@@ -34,6 +42,7 @@
     links=errorLinks!{}
     message=message!""
     submitFailed=submitFailed!false
+    turnstileFailed=turnstileFailed!false
     unlinkedErrors=unlinkedErrors!{} /]
 
   [#if title?has_content || text?has_content]
@@ -70,10 +79,4 @@
         [#break]
     [/#switch]
   [/#list]
-
-  [@SpamPrevention.render spamPreventionConfig /]
-
-  <button type="submit" class="ds-button">
-    ${submitButtonText}
-  </button>
-</form>
+[/@SubmitForm.render]

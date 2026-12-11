@@ -39,5 +39,10 @@ public final class IntegrationsMapper
     }
 
     gen.value("application", keyName);
+
+    // Whether the integration handles submissions itself, read without calling `post`, so a page can tell how it sends
+    // the form. Only on the app's own integration type, not the package's public Integration.
+    ScriptValue post = val.getMember("post");
+    gen.value("hasPost", post != null && post.isFunction());
   }
 }

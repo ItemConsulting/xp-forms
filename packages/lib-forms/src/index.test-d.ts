@@ -141,6 +141,20 @@ export const minItemsOnString: ReferenceSchema = {
 
 /* Typing the submission event */
 
+declare function takesString(value: string): string;
+
+// Submit hook reads the submission id
+export const submitHookReadsId: FormExtension = {
+  id: "payment",
+  displayName: "Payment",
+  post(req: FormSubmitRequest) {
+    // @ts-expect-error: older versions of the forms application send no submission id
+    takesString(req.form.submissionId);
+
+    return req.form.submissionId ? { redirect: `/pay/${takesString(req.form.submissionId)}` } : { status: 500 };
+  },
+};
+
 // Listener typed with the package
 listener<FormEvent>({
   type: "custom.form.submit",
@@ -152,6 +166,18 @@ listener<FormEvent>({
     const fieldName: string = data.fields[0].name;
 
     return [email, formId, fieldName];
+  },
+});
+
+// Listener reads the submission id
+listener<FormEvent>({
+  type: "custom.form.submit",
+  localOnly: true,
+  callback: (event) => {
+    // @ts-expect-error: older versions of the forms application send no submission id
+    takesString(event.data.submissionId);
+
+    return event.data.submissionId === undefined ? undefined : takesString(event.data.submissionId);
   },
 });
 

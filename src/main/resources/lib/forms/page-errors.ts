@@ -7,18 +7,20 @@ export type PageErrors = ErrorSummaryExtras & {
   errors: Errors;
   unlinkedErrors: Errors;
   submitFailed: boolean;
+  turnstileFailed: boolean;
 };
 
 /**
- * Splits all of a page's errors (from validation, spam prevention, and the integration's `post` when it failed) by
- * the names of the form's visible fields: errors for those are linked to their field, the others (a hidden field, the
- * Turnstile check, a name the integration made up) are listed without a link. The general failure message is shown
- * when the failed `post`'s outcome asks for it.
+ * Splits all of a page's errors (from validation and the integration's `post` when it failed) by the names of the
+ * form's visible fields: errors for those are linked to their field, the others (a hidden field, a name the
+ * integration made up) are listed without a link. The general failure message is shown when the failed `post`'s
+ * outcome asks for it, and the Turnstile failure message when the Turnstile check failed; the template words both.
  */
 export function toPageErrors(
   errors: Errors,
   outcome: SubmitOutcome | undefined,
   visibleFieldNames: string[],
+  turnstileFailed = false,
 ): PageErrors {
   const failure = outcome && !outcome.ok ? outcome : undefined;
   const allErrors = mergeErrors(errors, failure?.errors ?? {});
@@ -35,6 +37,7 @@ export function toPageErrors(
     ),
     message: failure?.message,
     submitFailed: failure?.showGeneralMessage ?? false,
+    turnstileFailed,
   };
 }
 
@@ -44,7 +47,11 @@ export function toPageStatus(pageErrors: PageErrors, outcome: SubmitOutcome | un
     return outcome.status;
   }
 
-  return Object.keys(pageErrors.errors).length > 0 || Object.keys(pageErrors.unlinkedErrors).length > 0 ? 400 : 200;
+  return pageErrors.turnstileFailed ||
+    Object.keys(pageErrors.errors).length > 0 ||
+    Object.keys(pageErrors.unlinkedErrors).length > 0
+    ? 400
+    : 200;
 }
 
 function mergeErrors(first: Errors, second: Errors): Errors {

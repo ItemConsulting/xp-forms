@@ -52,7 +52,8 @@ export type FormExtension = {
    *
    * Return nothing, or a status from 200 to 399, to let the submission succeed. A status from 400 to 599 makes it
    * fail: the user is shown the form again, with `body.message` and `body.errors`, and no event is sent. A function
-   * that throws fails the submission with a general message.
+   * that throws fails the submission with a general message. Return a `redirect` to send the user somewhere other than
+   * the success page.
    *
    * Declared as a method, so that a `post` whose request names its fields, typed with
    * `FormSubmitRequest<{ subject: string }>`, is accepted.
@@ -72,6 +73,13 @@ export type FormSubmitRequest<Values extends { [Name in keyof Values]: Submitted
 
   /** The submitted form, as in the submission event */
   form: {
+    /**
+     * The id of the filled-in form: the same when the same form is submitted again (a double click, the back button),
+     * and new for a new visit. Pass it to the receiver as an idempotency key, such as Vipps' `Idempotency-Key`. It
+     * comes from the browser, so never use it to authorise anything, nor as a reference others see, such as a payment's
+     * `reference`. Missing with versions of the forms application that do not send it.
+     */
+    submissionId?: string;
     siteId: string;
     /** The id of the form content */
     formId: string;
@@ -99,7 +107,20 @@ export type FormSubmitResponse = {
   /** 200–399 lets the submission succeed (the default), 400–599 makes it fail */
   status?: number;
 
-  /** Reserved for a later version. Not used yet. */
+  /**
+   * Where the user goes after a successful submission, in place of the form's success page. Missing, `null` or `""`
+   * shows the success page.
+   *
+   * Give an absolute `http` or `https` URL, such as a payment provider's page, or a path that starts with a single `/`,
+   * such as `pageUrl({ id: req.form.formId, params: { page: "0" } })`. Neither may have a backslash, whitespace or a
+   * control character. Any other value fails the submission with a general message, and the problem is logged.
+   * Ignored when the submission fails.
+   *
+   * The same `redirect` is given to whoever posts the same `submissionId` again within 24 hours, so return no URL that
+   * grants more than the user's own next step, and never one taken from the submitted values. On a site that uses
+   * Turbo, the page that sends the form makes a full page load. The submit API passes it on as it is, in its
+   * `submitted` answer.
+   */
   redirect?: string;
 
   /** The body of a failure. The body of a success is ignored. */
@@ -212,6 +233,13 @@ export type FormField = {
  * `Values` can be a type alias or an interface, with each member a {@link SubmittedValue}.
  */
 export type FormEvent<Values extends { [Name in keyof Values]: SubmittedValue } = SubmittedValues> = {
+  /**
+   * The id of the filled-in form: the same when the same form is submitted again (a double click, the back button),
+   * and new for a new visit. A listener may still receive the same id twice, when an integration's `post` ran for over
+   * 60 seconds and was called again. It comes from the browser, so never use it to authorise anything. Missing with
+   * versions of the forms application that do not send it.
+   */
+  submissionId?: string;
   siteId: string;
   /** The id of the form content */
   formId: string;

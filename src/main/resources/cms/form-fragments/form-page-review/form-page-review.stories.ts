@@ -99,8 +99,17 @@ export const reviewPage = meta.story({
     pageId: "page-review",
     errors: {},
     errorLinks: {},
+    submissionId: "3f0c8f2e-6a1d-4c39-9d43-2b7f4c1e8a90",
+    fullPageSubmit: false,
     spamPreventionConfig: {
       type: "none",
     },
+  },
+});
+
+/** The review page, when the form's integration has `post`: the form makes a full page load, not a Turbo visit */
+export const reviewPageWithoutTurbo = reviewPage.extend({
+  args: {
+    fullPageSubmit: true,
   },
 });

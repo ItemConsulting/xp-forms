@@ -20,6 +20,7 @@ const meta = preview.meta<ErrorSummaryArgs>({
           pageId=pageId
           message=message!""
           submitFailed=submitFailed!false
+          turnstileFailed=turnstileFailed!false
           unlinkedErrors=unlinkedErrors!{} /]
         `,
       },
@@ -67,9 +68,7 @@ export const turnstileError = meta.story({
   args: {
     pageId: "page-1",
     errors: {},
-    unlinkedErrors: {
-      "cf-turnstile-response": ["Confirm that you are not a robot"],
-    },
+    turnstileFailed: true,
   },
 });
 

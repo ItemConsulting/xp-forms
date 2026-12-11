@@ -41,45 +41,44 @@ export function toSubmitParams(values: SubmittedValues, fields: FormFieldNormali
   );
 }
 
+/** A submission of a form: the form, its site, the merged values of every page and the submission id */
+export type Submission = {
+  /** The form's nearest site, or for a form outside any site the request's */
+  site: Site<unknown> | null;
+  content: ContentForm;
+  /** The answers, without the submission id */
+  values: SubmittedValues;
+  submissionId: string;
+};
+
 /**
  * Calls the `post` of the form's integration with the submission, and returns what came of it: `params` with the raw
  * values of the form's fields, and `form` with the same data as the submission event.
  */
-export function postToIntegration(
-  req: Request,
-  site: Site<unknown> | null,
-  content: ContentForm,
-  values: SubmittedValues,
-  integration: AppIntegration,
-): SubmitOutcome {
-  const data = getSubmissionData(req, site, content, values, integration);
+export function postToIntegration(req: Request, submission: Submission, integration: AppIntegration): SubmitOutcome {
+  const data = getSubmissionData(req, submission, integration);
 
-  return postSubmission(integration.id, content._id, toSubmitParams(values, data.fields), { ...data, integration });
+  return postSubmission(integration.id, submission.content._id, toSubmitParams(submission.values, data.fields), {
+    ...data,
+    integration,
+  });
 }
 
 /**
  * Sends the "form.submit" event that the form types listen for, with every value resolved to the
  * text the visitor saw for it.
  */
-export function sendFormEvent(
-  req: Request,
-  site: Site<unknown> | null,
-  content: ContentForm,
-  values: SubmittedValues,
-  integration: AppIntegration | undefined,
-): void {
+export function sendFormEvent(req: Request, submission: Submission, integration: AppIntegration | undefined): void {
   sendEvent<FormEvent<SubmittedValues>>({
     type: "form.submit",
-    data: getSubmissionData(req, site, content, values, integration),
+    data: getSubmissionData(req, submission, integration),
     distributed: false,
   });
 }
 
 function getSubmissionData(
   req: Request,
-  site: Site<unknown> | null,
-  content: ContentForm,
-  values: SubmittedValues,
+  { site, content, values, submissionId }: Submission,
   integration: AppIntegration | undefined,
 ): FormEvent<SubmittedValues> & { fields: FormFieldNormalized[] } {
   assertIsDefined(site, "site");
@@ -87,6 +86,7 @@ function getSubmissionData(
   const fields = normalizeFields(content);
 
   return {
+    submissionId,
     siteId: site._id,
     formId: content._id,
     branch: req.branch,

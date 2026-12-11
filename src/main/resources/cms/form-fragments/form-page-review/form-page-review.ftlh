@@ -18,12 +18,15 @@
 [#-- @ftlvariable name="errorLinks" type="java.util.Map" --]
 [#-- @ftlvariable name="message" type="String" --]
 [#-- @ftlvariable name="submitFailed" type="Boolean" --]
+[#-- @ftlvariable name="turnstileFailed" type="Boolean" --]
 [#-- @ftlvariable name="unlinkedErrors" type="java.util.Map" --]
 [#-- @ftlvariable name="pageId" type="String" --]
 [#-- @ftlvariable name="spamPreventionConfig" type="java.util.Map" --]
+[#-- @ftlvariable name="submissionId" type="String" --]
+[#-- @ftlvariable name="fullPageSubmit" type="Boolean" --]
 
 [#import "../../partials/error-summary/error-summary.ftlh" as ErrorSummary]
-[#import "../../partials/spam-prevention/spam-prevention.ftlh" as SpamPrevention]
+[#import "../../partials/submit-form/submit-form.ftlh" as SubmitForm]
 
 [#if isPreviewReviewPage]
   <div class="form-view--review">
@@ -39,7 +42,12 @@
   </div>
 [#else]
   <div class="form-view--review">
-    <form method="post" data-turbo-frame="${frameId}">
+    [@SubmitForm.render
+      frameId=frameId
+      fullPageSubmit=fullPageSubmit!false
+      submissionId=submissionId
+      spamPreventionConfig=spamPreventionConfig
+      submitButtonText=submitButtonText!"Send"]
       <a href="${backUrl}" rel="prev" class="ds-link" data-turbo-frame="_self">
         ${portal.localize("part.formView.back")}
       </a>
@@ -51,6 +59,7 @@
         links=errorLinks!{}
         message=message!""
         submitFailed=submitFailed!false
+        turnstileFailed=turnstileFailed!false
         unlinkedErrors=unlinkedErrors!{} /]
 
       [#-- The size follows the level, so the titles of all pages look the same.
@@ -67,11 +76,7 @@
           [/#list]
         [/#list]
       [/#list]
-
-      [@SpamPrevention.render spamPreventionConfig /]
-
-      <button type="submit" class="ds-button">${submitButtonText!"Send"}</button>
-    </form>
+    [/@SubmitForm.render]
   </div>
 [/#if]
 

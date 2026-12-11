@@ -26,6 +26,10 @@ import java.util.Set;
 final class FormChecks {
   static final ApplicationKey APPLICATION_KEY = ApplicationKey.from("no.item.forms");
 
+  // The name of the hidden input that carries the submission id, which no field can have (SUBMISSION_ID_FIELD in
+  // lib/forms/submission-id.ts)
+  static final String SUBMISSION_ID_FIELD = "_submissionId";
+
   // The rules a form type can expect a field to have, in the order they are pointed out
   private static final List<String> VALIDATION_TYPES = List.of("minLength", "maxLength", "minItems", "maxItems", "pattern");
 
@@ -41,6 +45,7 @@ final class FormChecks {
 
     checkPatterns(fields, errors);
     checkDuplicateNames(fields, errors);
+    checkReservedNames(fields, errors);
 
     return errors;
   }
@@ -117,6 +122,16 @@ final class FormChecks {
     for (FormField field : fields) {
       if (counts.get(field.name()) > 1) {
         errors.add(onField(field.namePath(), "duplicateName", field.name()));
+      }
+    }
+  }
+
+  // The forms application uses the name for the submission id, so the field's value would be lost. Checked on every
+  // form, with or without a form type.
+  private static void checkReservedNames(List<FormField> fields, List<ValidationError> errors) {
+    for (FormField field : fields) {
+      if (SUBMISSION_ID_FIELD.equals(field.name())) {
+        errors.add(onField(field.namePath(), "reservedName", field.name()));
       }
     }
   }

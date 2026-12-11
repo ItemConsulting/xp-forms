@@ -10,6 +10,7 @@ const RESOURCES = resolvePath(process.cwd(), "src/main/resources");
 const STUBS = resolvePath(process.cwd(), "src/test/stubs");
 
 const STUBBED = {
+  "/lib/forms/java": `${STUBS}/lib-forms-java.mts`,
   "/lib/xp/auth": `${STUBS}/lib-xp-auth.mts`,
   "/lib/xp/common": `${STUBS}/lib-xp-common.mts`,
   "/lib/xp/grid": `${STUBS}/lib-xp-grid.mts`,

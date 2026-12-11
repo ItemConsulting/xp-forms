@@ -3,7 +3,7 @@ import { process as processFormPage } from "/cms/form-fragments/form-page-form/f
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import { process as processReviewPage } from "/cms/form-fragments/form-page-review/form-page-review";
 import { process as processSuccessPage } from "/cms/form-fragments/form-page-success/form-page-success";
-import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
+import type { SubmitFormSettings } from "/cms/partials/submit-form/submit-form";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
@@ -22,7 +22,7 @@ type GetPagesParams = {
   pageErrors: PageErrors;
   pageIndex: number;
   headingLevel: HeadingLevel;
-  spamPreventionConfig: SpamPreventionConfig;
+  submitForm: SubmitFormSettings;
 };
 
 export function getPages({
@@ -33,7 +33,7 @@ export function getPages({
   pageErrors,
   pageIndex,
   headingLevel,
-  spamPreventionConfig,
+  submitForm,
 }: GetPagesParams): string[] {
   const partId = partPathToId(part.path);
   const pagesRaw = forceArray(content.data.pages);
@@ -51,7 +51,7 @@ export function getPages({
         content,
         pageNumber: index + 1,
         headingLevel,
-        spamPreventionConfig,
+        submitForm,
       }),
     );
 
@@ -66,7 +66,7 @@ export function getPages({
             pageNumber: pageIndex + 1,
             headingLevel,
             pageErrors,
-            spamPreventionConfig,
+            submitForm,
           }),
         ]
       : [];
@@ -91,7 +91,7 @@ export function getPages({
       pageNumber: pageIndex + 1,
       headingLevel,
       pageErrors,
-      spamPreventionConfig,
+      submitForm,
     });
 
     return [reviewPage];
@@ -106,7 +106,7 @@ export function getPages({
         content,
         pageNumber: pageIndex + 1,
         headingLevel,
-        spamPreventionConfig,
+        submitForm,
       }),
     ];
   }

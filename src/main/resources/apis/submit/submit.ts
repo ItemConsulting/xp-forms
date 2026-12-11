@@ -5,10 +5,13 @@ import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
 import { getFormType, type SubmitFailure } from "/lib/forms/extensions";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
+import { newUuid } from "/lib/forms/java";
 import { getLocale } from "/lib/forms/locale";
+import { withRedirect } from "/lib/forms/redirect-url";
+import { type SendResult, sendOnce } from "/lib/forms/send-once";
 import { getSpamPreventionType } from "/lib/forms/spam-prevention";
-import { postToIntegration, sendFormEvent, validatePages } from "/lib/forms/submission";
-import { FIELD_TURNSTILE_RESPONSE, verifyTurnstile } from "/lib/forms/turnstile";
+import { SUBMISSION_ID_FIELD, toSubmissionId, withoutSubmissionId } from "/lib/forms/submission-id";
+import { FIELD_TURNSTILE_RESPONSE } from "/lib/forms/turnstile";
 import { get as getOne, getSite as getSiteOfContent } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
 import { getSite, getSiteConfig } from "/lib/xp/portal";
@@ -34,11 +37,14 @@ export type SubmitResult =
   // The form's integration refused the values in its `post`, or could not take them. `message` is shown to the visitor
   // and `errors` are keyed by field name. With neither from the integration, `message` is a general one.
   | { status: "failed"; message?: string; errors?: Errors }
-  // The form has been sent
-  | { status: "submitted" };
+  // The form has been sent. `redirect` is where the integration's `post` sends the visitor next, exactly as it returned
+  // it: a path is relative to the site as XP serves it, and the frontend resolves or maps it.
+  | { status: "submitted"; redirect?: string };
 
 export function POST(req: Request<{ params: SubmittedValues }>): Response {
-  const values = req.params;
+  // A frontend can post the same `_submissionId` again, so a retry is recognised as the same submission
+  const submissionId = toSubmissionId(req.params[SUBMISSION_ID_FIELD], newUuid());
+  const values = withoutSubmissionId(req.params);
   const formId = getFormIdFromPath(req.path);
   const content = formId ? getOne<ContentForm>({ key: formId }) : null;
   const site = getSite();
@@ -56,16 +62,35 @@ export function POST(req: Request<{ params: SubmittedValues }>): Response {
     throw new Error(`The form ${content._id} is not valid`);
   }
 
-  const errors = validatePages(forceArray(content.data.pages), values, locale);
-
-  if (Object.keys(errors).length > 0) {
-    return json(400, { status: "invalid", errors });
-  }
-
-  // Checked after validation, so that a Turnstile token is not used up on values that are sent again
   const spamPreventionType = getSpamPreventionType(getSiteConfig<XP.SiteConfig>());
 
-  if (spamPreventionType === "turnstile" && !verifyTurnstile(req)) {
+  // A bot that filled in the honeypot is told that the form was sent, so that it does not try again. Checked first,
+  // since it is stateless: a repeat passes it as the first post did.
+  if (spamPreventionType === "honeypot" && !verifyHoneypot(req)) {
+    return json(200, { status: "submitted" });
+  }
+
+  // A repeat of the same submission id is answered with the first post's outcome. Otherwise the values are validated
+  // and then, so that a Turnstile token is not used up on values that are sent again, checked with Turnstile.
+  const result = sendOnce({
+    req,
+    submission: { site, content, values, submissionId },
+    integration: formType?.integration,
+    pages: forceArray(content.data.pages),
+    locale,
+    checkTurnstile: spamPreventionType === "turnstile",
+  });
+
+  return toResponse(result, locale);
+}
+
+/** The answer to what came of sending the form */
+function toResponse(result: SendResult, locale: string): Response {
+  if (result.kind === "invalid") {
+    return json(400, { status: "invalid", errors: result.errors });
+  }
+
+  if (result.kind === "notHuman") {
     return json(400, {
       status: "invalid",
       errors: {
@@ -74,21 +99,14 @@ export function POST(req: Request<{ params: SubmittedValues }>): Response {
     });
   }
 
-  // A bot that filled in the honeypot is told that the form was sent, so that it does not try again
-  if (spamPreventionType === "honeypot" && !verifyHoneypot(req)) {
-    return json(200, { status: "submitted" });
+  if (result.kind === "failed") {
+    return json(
+      result.outcome.status,
+      toFailedResult(result.outcome, localize({ key: "part.formView.submitFailed", locale })),
+    );
   }
 
-  // A form without an integration, or whose integration is not found, is sent without asking one
-  const outcome = formType ? postToIntegration(req, site, content, values, formType.integration) : undefined;
-
-  if (outcome && !outcome.ok) {
-    return json(outcome.status, toFailedResult(outcome, localize({ key: "part.formView.submitFailed", locale })));
-  }
-
-  sendFormEvent(req, site, content, values, formType?.integration);
-
-  return json(200, { status: "submitted" });
+  return json(200, withRedirect({ status: "submitted" as const }, result.redirect));
 }
 
 /** The answer to a failed `post`: its message and errors, or the general message when it gave neither */

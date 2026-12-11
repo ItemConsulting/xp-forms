@@ -7,6 +7,7 @@ import type {
   SubmittedValues,
 } from "@item-enonic-types/lib-forms";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
+import { toRedirectUrl, withRedirect } from "/lib/forms/redirect-url";
 import type { AssertAssignable } from "/lib/forms/types";
 
 /**
@@ -19,6 +20,8 @@ export type AppIntegration = {
   displayName: string;
   description?: string;
   application: string;
+  /** Whether the integration has a `post` function, which is not called to find out */
+  hasPost: boolean;
 };
 
 export type AppIntegrationFitsIntegration = AssertAssignable<AppIntegration, Integration>;
@@ -84,7 +87,10 @@ export function getFormType(id: string | undefined, formId: string): FormType | 
  * show. `showGeneralMessage` is set when it has neither, so the caller shows the general message in their place.
  * `problem` says why a response could not be read.
  */
-export type SubmitOutcome = { ok: true } | SubmitFailure;
+export type SubmitOutcome = SubmitSuccess | SubmitFailure;
+
+/** A successful submission, and where `post` sent the user, when it said so */
+export type SubmitSuccess = { ok: true; redirect?: string };
 
 export type SubmitFailure = {
   ok: false;
@@ -151,7 +157,17 @@ export function toSubmitOutcome(raw: unknown): SubmitOutcome {
     return unreadable(`status ${status} is not a whole number from 200 to 599`);
   }
 
-  return status < 400 ? { ok: true } : readFailure(status, raw.body);
+  return status < 400 ? readSuccess(raw.redirect) : readFailure(status, raw.body);
+}
+
+function readSuccess(value: unknown): SubmitOutcome {
+  const redirect = toRedirectUrl(value);
+
+  if (!redirect.ok) {
+    return unreadable(redirect.problem);
+  }
+
+  return withRedirect({ ok: true }, redirect.url);
 }
 
 function readFailure(status: number, body: unknown): SubmitOutcome {

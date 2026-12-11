@@ -6,6 +6,8 @@ export type ErrorSummaryExtras = {
   message?: string;
   /** Shows the general failure message in place of a message */
   submitFailed?: boolean;
+  /** Lists the Turnstile failure message, without a link */
+  turnstileFailed?: boolean;
   /** Errors for names that are not visible fields of the form, listed without a link */
   unlinkedErrors?: Errors;
 };

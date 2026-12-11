@@ -108,6 +108,20 @@ class FormChecksTest {
   }
 
   @Test
+  void points_out_the_reserved_name_of_the_submission_id_on_a_form_without_a_form_type() {
+    PropertyTree data = new PropertyTree();
+    PropertySet page = data.addSet("pages");
+    input(page, "Name", "name");
+    input(page, "Id", "_submissionId");
+
+    List<ValidationError> errors = FormChecks.check(FormField.read(data), null);
+
+    assertEquals(List.of("reservedName"), names(errors));
+    assertEquals("pages.fields[1].input.name", pathOf(errors.get(0)));
+    assertEquals(List.of("_submissionId"), errors.get(0).getArgs());
+  }
+
+  @Test
   void reads_patterns_the_way_the_schema_does() {
     assertEquals(new PatternSyntax.Parsed("^\\d+$", "i"), PatternSyntax.parse("/^\\d+$/i"));
     assertEquals(new PatternSyntax.Parsed("/kontakt/oss", ""), PatternSyntax.parse("/kontakt/oss"));

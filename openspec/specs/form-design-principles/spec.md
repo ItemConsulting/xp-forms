@@ -112,7 +112,7 @@ With honeypot spam prevention, a visitor SHALL be able to complete a form with J
 #### Scenario: Completing a form without script
 
 - **WHEN** a visitor with JavaScript turned off fills in and posts every page of a form that uses the honeypot
-- **THEN** the form is submitted and the success page is shown
+- **THEN** the form is submitted and the success page is shown, or the page the integration's `post` redirects to
 
 #### Scenario: Errors without script
 
@@ -121,8 +121,13 @@ With honeypot spam prevention, a visitor SHALL be able to complete a form with J
 
 #### Scenario: Turnstile without script
 
-- **WHEN** a visitor with JavaScript turned off posts a page of a form that uses Turnstile
+- **WHEN** a visitor with JavaScript turned off posts a page of a form that uses Turnstile, other than the submitting page with an invalid answer or an answered repeat
 - **THEN** the post has no token and the server answers with the Turnstile failure message
+
+#### Scenario: Submitting page with an invalid answer, without script
+
+- **WHEN** a visitor with JavaScript turned off posts the submitting page of a form that uses Turnstile with an invalid answer
+- **THEN** the page is shown again with the field errors only, since the Turnstile check runs only on valid answers when submitting
 
 ### Requirement: Errors are not conveyed by colour alone
 

@@ -11,15 +11,17 @@ describe("toPageErrors", () => {
       unlinkedErrors: {},
       message: undefined,
       submitFailed: false,
+      turnstileFailed: false,
     });
   });
 
-  it("lists the Turnstile error without a link", () => {
-    assert.deepEqual(toPageErrors({ "cf-turnstile-response": ["Confirm you are human"] }, undefined, visible), {
+  it("marks a failed Turnstile check, which the template words", () => {
+    assert.deepEqual(toPageErrors({}, undefined, visible, true), {
       errors: {},
-      unlinkedErrors: { "cf-turnstile-response": ["Confirm you are human"] },
+      unlinkedErrors: {},
       message: undefined,
       submitFailed: false,
+      turnstileFailed: true,
     });
   });
 
@@ -36,6 +38,7 @@ describe("toPageErrors", () => {
       unlinkedErrors: { source: ["Unknown source"], orderId: ["Not found"] },
       message: undefined,
       submitFailed: false,
+      turnstileFailed: false,
     });
   });
 
@@ -55,6 +58,7 @@ describe("toPageErrors", () => {
       unlinkedErrors: {},
       message: "Down",
       submitFailed: false,
+      turnstileFailed: false,
     });
   });
 
@@ -70,6 +74,7 @@ describe("toPageErrors", () => {
       unlinkedErrors: {},
       message: undefined,
       submitFailed: false,
+      turnstileFailed: false,
     });
   });
 });
@@ -82,7 +87,7 @@ describe("toPageStatus", () => {
   });
 
   it("is 400 with an error, also one without a link", () => {
-    assert.equal(toPageStatus(toPageErrors({ "cf-turnstile-response": ["x"] }, undefined, visible), undefined), 400);
+    assert.equal(toPageStatus(toPageErrors({}, undefined, visible, true), undefined), 400);
   });
 
   it("is 200 without errors", () => {

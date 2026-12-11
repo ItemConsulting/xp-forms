@@ -20,6 +20,8 @@ export const formPage = meta.story({
     frameId: "frame",
     pageId: "page-1",
     errors: {},
+    submissionId: "3f0c8f2e-6a1d-4c39-9d43-2b7f4c1e8a90",
+    fullPageSubmit: false,
     spamPreventionConfig: {
       type: "none",
     },
@@ -57,6 +59,8 @@ export const formPageWithError = meta.story({
     frameId: "frame",
     pageId: "page-1",
     backUrl: "#",
+    submissionId: "3f0c8f2e-6a1d-4c39-9d43-2b7f4c1e8a90",
+    fullPageSubmit: false,
     spamPreventionConfig: {
       type: "none",
     },
@@ -96,6 +100,8 @@ export const lastFormPageWithErrorOnEarlierPage = meta.story({
     frameId: "frame",
     pageId: "page-2",
     backUrl: "?page=1",
+    submissionId: "3f0c8f2e-6a1d-4c39-9d43-2b7f4c1e8a90",
+    fullPageSubmit: false,
     spamPreventionConfig: {
       type: "none",
     },
@@ -114,5 +120,12 @@ export const lastFormPageWithErrorOnEarlierPage = meta.story({
         required: false,
       },
     ],
+  },
+});
+
+/** The page that sends the form, when the form's integration has `post`: the form makes a full page load, not a Turbo visit */
+export const lastFormPageWithoutTurbo = lastFormPageWithErrorOnEarlierPage.extend({
+  args: {
+    fullPageSubmit: true,
   },
 });

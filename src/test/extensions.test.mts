@@ -112,4 +112,37 @@ describe("toSubmitOutcome", () => {
       assertUnreadable(toSubmitOutcome({ status: 400, body: { errors: { email: "taken" } } }));
     });
   });
+
+  describe("redirect", () => {
+    it("carries a usable redirect on a success", () => {
+      assert.deepEqual(toSubmitOutcome({ redirect: "https://pay.example.com/session/123" }), {
+        ok: true,
+        redirect: "https://pay.example.com/session/123",
+      });
+      assert.deepEqual(toSubmitOutcome({ status: 200, redirect: "/settings?page=0" }), {
+        ok: true,
+        redirect: "/settings?page=0",
+      });
+    });
+
+    it("means the success page when it is missing, null or empty", () => {
+      assert.deepEqual(toSubmitOutcome({ redirect: undefined }), { ok: true });
+      assert.deepEqual(toSubmitOutcome({ redirect: null }), { ok: true });
+      assert.deepEqual(toSubmitOutcome({ redirect: "" }), { ok: true });
+    });
+
+    it("fails the submission with an unusable redirect, with the value in the problem", () => {
+      const outcome = toSubmitOutcome({ redirect: "javascript:alert(1)" });
+
+      assertUnreadable(outcome);
+      assert.ok(!outcome.ok && outcome.problem?.includes("javascript:alert(1)"));
+    });
+
+    it("is ignored on a failure", () => {
+      assert.deepEqual(
+        toSubmitOutcome({ status: 400, redirect: "https://pay.example.com", body: { message: "Card refused" } }),
+        { ok: false, status: 400, message: "Card refused", errors: {}, showGeneralMessage: false },
+      );
+    });
+  });
 });

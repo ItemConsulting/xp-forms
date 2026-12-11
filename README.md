@@ -192,7 +192,7 @@ What `post` returns decides what happens:
 
 | `post` returns                                                 | The submission                                                                        |
 |----------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| nothing, or a `status` from 200 to 399 (or no `status`)        | succeeds. The event is emitted and the success page shown. A `body` is ignored.       |
+| nothing, or a `status` from 200 to 399 (or no `status`)        | succeeds. The event is emitted, and the user sent to `redirect` or the success page.  |
 | a `status` from 400 to 599                                     | fails, with `body.message` and `body.errors` (messages keyed by field name)           |
 | a `status` from 400 to 599, without a message or field errors  | fails, with a general message                                                         |
 | something it cannot read, or `post` throws                     | fails, with a general message, and the problem is logged with the form type's id      |
@@ -200,17 +200,80 @@ What `post` returns decides what happens:
 When a submission fails, the user sees the form again, with the answers kept, the message at the top of the error
 summary and each field error at its field (an error for a name that is not a visible field of the form is listed in the
 summary without a link), and no event is emitted. Messages are shown as text: markup in them is not rendered. Other
-members of an XP response (`contentType`, `headers`, `cookies`) are ignored, and `redirect` is reserved for a later
-version.
+members of an XP response (`contentType`, `headers`, `cookies`) are ignored, and so is a `redirect` on a failure.
 
 Write texts from `post` in the form's language: `req.locales` and the `Accept-Language` header name it (the form's
 language, then its site's), so `localize` from `/lib/xp/i18n` can be given `req.locales[0]`. In a form picker, the heading of the error summary and the general message
 follow the language of the picker's page, while validation and Turnstile messages follow the form's language, then the
 picker's site's, so the texts on one page can differ in language.
 
-> [!NOTE]
-> A user who sends a form twice, such as by double-clicking the submit button, can call `post` twice with the same
-> answers. A later version will give each submission an id to tell them apart.
+#### Sending the user on
+
+Return a `redirect` from a successful `post` to send the user somewhere other than the form's success page. Leaving it
+out, or giving `null` or `""`, shows the success page. Two common uses:
+
+- **Show the saved answers.** Save them in `post`, and send the user to the form's preview of the answers, which your
+  `values()` fills from what you saved:
+
+  ```typescript
+  import { pageUrl } from "/lib/xp/portal";
+
+  // in post, once the answers are saved
+  return { redirect: pageUrl({ id: req.form.formId, params: { page: "0" } }) };
+  ```
+
+  The URL is the form content's own page, so the form must be rendered there with the form view, for example through a
+  page template. A user who sent the form from a form picker leaves the picker.
+- **Take a payment.** Create a payment with the provider, and return the URL of its payment page, such as
+  `{ redirect: payment.redirectUrl }`.
+
+A `redirect` must be an absolute `http` or `https` URL, or a path that starts with a single `/`, and neither may have a
+backslash, whitespace or a control character. Any other value (a relative URL, `//host`, `javascript:`) fails the
+submission with the general message, and the problem is logged with the form type's id. When `post` fails, `redirect` is
+ignored. On a site that uses Turbo, the page that sends a form whose form type has a `post` makes a full page load
+instead of a Turbo visit, so the browser can follow a redirect to another domain.
+
+#### The submission id
+
+`req.form.submissionId` (and `submissionId` in the [submission event](#listening-for-form-submissions)) is the id of the
+filled-in form. It stays the same while the user goes through the pages, and when the same form is sent again, such as by
+a double click or the back button after the form was sent. A new visit, after the form was sent or once the saved
+answers have expired, gets a new id. Pass it to the receiver as an idempotency key, such as the `Idempotency-Key`
+header of Vipps' ePayment API, so a repeat cannot create a second payment or registration. A listener may receive the
+same id twice, when a `post` ran for over 60 seconds and was called again.
+
+The id comes from the browser, so it must not authorise anything:
+
+- Do not use it as a reference others see, such as a payment's `reference`. Make your own.
+- The outcome of a successful submission, its `redirect` included, is given to whoever posts the same id for 24 hours.
+  Never return a URL taken from the submitted values (one built from data `post` created for the submission, such as an
+  order id, is fine), and never a `redirect` that grants more than the user's own next step.
+
+When `post` succeeded but sending the event then throws, the user sees an error page. Sending the form again replays the
+outcome without calling `post`.
+
+#### Sending the same form twice
+
+The forms application calls `post` once for each submission id, and answers repeats itself:
+
+- **After a success**, a repeat (a double click, the back button and submit again, a retry from another node) gets the
+  same outcome for 24 hours: the same `redirect`, or the success page. `post` is not called again, and no event is
+  emitted.
+- **While `post` runs**, a repeat waits for it, for up to 10 seconds, and then gets its outcome. When `post` takes longer,
+  the repeat gets the general failure message, with the answers kept.
+- **After a failure**, sending again calls `post` again, with the same `req.form.submissionId`. The forms application
+  cannot know whether the receiver got the first attempt, so it leaves that to the integration.
+
+So that a retry cannot create a second registration or payment, `post` should either finish completely or leave nothing
+behind, and pass `req.form.submissionId` to the receiver as an idempotency key, so a receiver that already has the
+submission returns its existing result. Keep `post` within 30 seconds, with timeouts on the calls it makes: a repeat
+after 60 seconds takes `post` to have stopped, and calls it again. The general failure message says only that the form
+could not be confirmed as sent; an integration that is idempotent can say in its own `body.message` that sending again
+is safe.
+
+Two tabs with the same form in one session share the saved answers, and so the submission id. A tab that is already on
+the page that sends the form when the other tab's submission succeeds gets that outcome when it is sent, and its own
+answers are not sent.
 
 ## Headless frontends
 
@@ -348,9 +411,17 @@ same `form.submit` event as the `form-view` part.
 
 | Response                                                         | Meaning                                                                                   |
 |------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| `200 {"status": "submitted"}`                                    | The form has been sent.                                                                   |
+| `200 {"status": "submitted", "redirect": "..."}`                 | The form has been sent. `redirect` is there when the integration gave one.                |
 | `400 {"status": "invalid", "errors": {...}}`                     | Validation messages, keyed by field name. Let the visitor fix the answers.                |
 | `4xx/5xx {"status": "failed", "message": "...", "errors": {...}}` | The integration refused the answers, or could not take them. No event has been sent.       |
+
+`redirect` is passed on exactly as the integration's `post` returned it (see
+[Sending the user on](#sending-the-user-on)). A path is relative to the site as XP serves it, so the frontend resolves
+it, or maps it to its own route. An integration that serves headless frontends can return an absolute URL instead.
+
+Send the [submission id](#the-submission-id) along as `_submissionId`: a UUID the frontend makes when the visitor starts
+the form, and keeps until it has been sent. A repeat with the same id is then recognised. Without one, or with one that is
+not a UUID, the API makes a new id for each post.
 
 A `failed` answer has the status the integration's `post` gave (500 when it threw or gave a response that
 cannot be read). Show `message` to the visitor, and each of `errors` (keyed by field name) at its field.

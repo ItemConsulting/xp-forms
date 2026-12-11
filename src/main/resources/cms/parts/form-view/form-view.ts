@@ -2,27 +2,32 @@ import type { PartComponent, Request, Response } from "@enonic-types/core";
 import type { FormPageForm } from "/cms/form-fragments";
 import { process as processFormPage } from "/cms/form-fragments/form-page-form/form-page-form";
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
+import type { SubmitFormSettings } from "/cms/partials/submit-form/submit-form";
 import type { FormView } from "/cms/parts";
 import type { FreemarkerParams, SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { HEADER_KEY_REDIRECT, HEADER_KEY_STATUS } from "/cms/processors/redirect";
 import { assetUrl } from "/lib/enonic/asset";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
-import { deleteFromStore, loadFromStore, saveToStore } from "/lib/forms/data-store";
+import { loadFromStore, saveToStore } from "/lib/forms/data-store";
 import { getFormType, getPrepopulationValues } from "/lib/forms/extensions";
 import { getName } from "/lib/forms/form-utils";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
+import { newUuid } from "/lib/forms/java";
 import { normalizeFields } from "/lib/forms/json-schema";
 import { getLocale } from "/lib/forms/locale";
 import { toPageErrors, toPageStatus } from "/lib/forms/page-errors";
+import { shouldRedirectToFirstPage } from "/lib/forms/page-redirect";
 import { getPages, RETURN_ALL_PAGES, RETURN_REVIEW_PAGE, SUCCESS_PAGE_COUNT } from "/lib/forms/pages";
+import { sendOnce } from "/lib/forms/send-once";
 import { getSpamPreventionConfig, getSpamPreventionType } from "/lib/forms/spam-prevention";
-import { postToIntegration, sendFormEvent, validatePages } from "/lib/forms/submission";
+import { validatePages } from "/lib/forms/submission";
+import { SUBMISSION_ID_FIELD, toSubmissionId, withoutSubmissionId } from "/lib/forms/submission-id";
+import { isSucceeded } from "/lib/forms/submission-outcomes";
 import { FIELD_TURNSTILE_RESPONSE, TURNSTILE_CLIENT_JS, verifyTurnstile } from "/lib/forms/turnstile";
 import { assertIsDefined, partPathToId } from "/lib/forms/utils";
 import { render } from "/lib/freemarker";
 import { getSite as getSiteOfContent } from "/lib/xp/content";
-import { localize } from "/lib/xp/i18n";
 import { getComponent, getContent, getSite, getSiteConfig, pageUrl, type Site } from "/lib/xp/portal";
 
 export type { FormEvent } from "@item-enonic-types/lib-forms";
@@ -34,6 +39,7 @@ const view = resolve("./form-view.ftlh");
 type QueryParams = {
   page: string;
   [FIELD_TURNSTILE_RESPONSE]: string | string[];
+  [SUBMISSION_ID_FIELD]: string | string[];
 };
 
 export function all(req: Request<{ params: QueryParams }>): Response {
@@ -107,72 +113,88 @@ export function renderFormView({
   const currentPageRaw = pagesRaw[currentPageIndex];
   const locale = getLocale({ content });
 
-  const values: SubmittedValues = {
-    ...getPrepopulationValues(content.data.integrationId, content._id),
-    ...loadFromStore(content._id),
-    ...(req.method === "POST" ? getUncheckedCheckboxes(currentPageRaw) : {}),
-    ...valuesFromUser,
-  };
-
-  const formType = getFormType(content.data.integrationId, content._id);
+  const savedValues = loadFromStore(content._id);
 
   // The last page before the success page (the review page, if there is one) sends the form
   const isSubmitPage = currentPageNumber === totalPages - SUCCESS_PAGE_COUNT;
-
-  // When sending, every page is validated again, since the values from earlier pages can have been changed
-  const pagesToValidate = isSubmitPage ? pagesRaw : forceArray(currentPageRaw);
-  const errors = req.method === "POST" ? validatePages(pagesToValidate, values, locale) : {};
-  const hasErrors = Object.keys(errors).length > 0;
   const isFormPost = req.method === "POST" && currentPageNumber < totalPages;
-  const isBot = isFormPost && !isHuman(req, spamPreventionType);
-  const isSending = isFormPost && !isBot && !hasErrors && isSubmitPage;
+  const submissionId = getSubmissionId({
+    formId: content._id,
+    postedId: req.method === "POST" ? valuesFromUser[SUBMISSION_ID_FIELD] : undefined,
+    savedId: savedValues[SUBMISSION_ID_FIELD],
+    isFormPost,
+    isSubmitPage,
+  });
+
+  // The submission id is not an answer, so it is neither validated, listed nor sent
+  const values: SubmittedValues = withoutSubmissionId({
+    ...getPrepopulationValues(content.data.integrationId, content._id),
+    ...savedValues,
+    ...(req.method === "POST" ? getUncheckedCheckboxes(currentPageRaw) : {}),
+    ...valuesFromUser,
+  });
+  const valuesToSave: SubmittedValues = { ...values, [SUBMISSION_ID_FIELD]: submissionId };
+
+  const formType = getFormType(content.data.integrationId, content._id);
+  const isBot = isBotPost(req, { isFormPost, isSubmitPage, spamPreventionType });
+
+  // A page that does not send the form validates only itself. The page that sends it validates every page in sendOnce,
+  // since the values from earlier pages can have been changed, after a repeat of the same submission is recognised.
+  const pageValidationErrors =
+    isFormPost && !isSubmitPage ? validatePages(forceArray(currentPageRaw), values, locale) : {};
 
   // The form is sent with its own site, which in a form picker is not the request's
-  const formSite = isSending ? getFormSite(content) : null;
-
-  // A form without an integration, or whose integration is not found, is sent without asking one
-  const outcome =
-    isSending && formType ? postToIntegration(req, formSite, content, values, formType.integration) : undefined;
+  const result =
+    isFormPost && isSubmitPage && !isBot
+      ? sendOnce({
+          req,
+          submission: { site: getFormSite(content), content, values, submissionId },
+          integration: formType?.integration,
+          pages: pagesRaw,
+          locale,
+          checkTurnstile: spamPreventionType === "turnstile",
+          answersToSave: valuesToSave,
+        })
+      : undefined;
+  const outcome = result?.kind === "failed" ? result.outcome : undefined;
+  const errors = result?.kind === "invalid" ? result.errors : pageValidationErrors;
+  const turnstileFailed = (isBot && spamPreventionType === "turnstile") || result?.kind === "notHuman";
 
   // If after last page, send back to first page
   if (currentPageNumber > totalPages) {
     return redirectToPage(content, 1);
   }
-  // The success page only shows a message. The form was sent by the page before it.
-  else if (currentPageNumber === totalPages) {
-    // Nothing to do
+  // A later page without saved answers, such as after going back from the success page, starts the form again
+  else if (
+    shouldRedirectToFirstPage({
+      method: req.method,
+      mode: req.mode,
+      embedded,
+      pageNumber: currentPageNumber,
+      totalPages,
+      hasSavedAnswers: Object.keys(savedValues).length > 0,
+    })
+  ) {
+    return redirectToPage(content, 1);
   }
-  // If this is a bot
-  else if (isBot) {
-    if (spamPreventionType === "turnstile") {
-      errors[FIELD_TURNSTILE_RESPONSE] = [
-        localize({
-          key: "part.formView.verify.error.turnstile",
-          locale,
-        }),
-      ];
-    }
+  // The form has been sent, by this post or an earlier one with the same submission id: go where the integration said,
+  // or to the success page
+  else if (result?.kind === "succeeded") {
+    return result.redirect ? redirectTo(result.redirect) : redirectToPage(content, totalPages);
   }
-  // If the last page is submitted and the integration accepted it, send the form and redirect to the success page
-  else if (isSending && outcome?.ok !== false) {
-    sendFormEvent(req, formSite, content, values, formType?.integration);
-    deleteFromStore(content._id);
-
-    return redirectToPage(content, totalPages);
-  }
-  // The integration refused the form. The answers passed validation, so they are kept, and the page is shown again.
-  else if (isSending) {
-    saveToStore(content._id, values);
-  }
-  // If form submit, save values and redirect to next page
-  else if (isFormPost && !hasErrors) {
-    saveToStore(content._id, values);
+  // A page that does not send the form: save the answers and go to the next page
+  else if (isFormPost && !isSubmitPage && !isBot && Object.keys(errors).length === 0) {
+    saveToStore(content._id, valuesToSave);
 
     return redirectToPage(content, currentPageNumber + 1);
   }
 
-  const pageErrors = toPageErrors(errors, outcome, getVisibleFieldNames(content));
-  const spamPreventionConfig = getSpamPreventionConfig(siteConfig);
+  const pageErrors = toPageErrors(errors, outcome, getVisibleFieldNames(content), turnstileFailed);
+  const submitForm: SubmitFormSettings = {
+    submissionId,
+    integrationHasPost: formType?.integration.hasPost ?? false,
+    spamPreventionConfig: getSpamPreventionConfig(siteConfig),
+  };
   const pages = embedded
     ? [
         processFormPage(pagesRaw[0], {
@@ -183,7 +205,7 @@ export function renderFormView({
           content,
           pageNumber: 1,
           headingLevel,
-          spamPreventionConfig,
+          submitForm,
           embedded,
         }),
       ]
@@ -195,7 +217,7 @@ export function renderFormView({
         pageErrors,
         pageIndex: req.mode === "edit" ? RETURN_ALL_PAGES : currentPageIndex,
         headingLevel,
-        spamPreventionConfig,
+        submitForm,
       });
 
   // Any error, also from the spam prevention or the integration, must give an error status. Turbo doesn't render a
@@ -247,21 +269,69 @@ function getUncheckedCheckboxes(page: FormPageForm | undefined): SubmittedValues
 }
 
 function redirectToPage(content: ContentForm, pageNumber: number): Response {
+  return redirectTo(
+    pageUrl({
+      path: content._path,
+      params: {
+        page: pageNumber.toString(),
+      },
+    }),
+  );
+}
+
+/** A 303 to the URL, which the response processor makes the page's response, since XP ignores a part's status */
+function redirectTo(url: string): Response {
   return {
     status: 303,
     headers: {
-      [HEADER_KEY_REDIRECT]: pageUrl({
-        path: content._path,
-        params: {
-          page: pageNumber.toString(),
-        },
-      }),
+      [HEADER_KEY_REDIRECT]: url,
     },
   };
 }
 
-function isHuman(req: Request, spamPreventionType: string): boolean {
-  return spamPreventionType === "honeypot" ? verifyHoneypot(req) : verifyTurnstile(req);
+type SubmissionIdParams = {
+  formId: string;
+  /** The id posted with the page. A GET never sets the id. */
+  postedId: string | string[] | undefined;
+  /** The id of the saved answers */
+  savedId: string | string[] | undefined;
+  isFormPost: boolean;
+  isSubmitPage: boolean;
+};
+
+/**
+ * The posted id, else the saved answers' id, never one from values(); a new one for a new form. A page that does not
+ * send the form, posted with the id of a form that has been sent (from the browser's stored copy), starts a new one.
+ */
+function getSubmissionId(params: SubmissionIdParams): string {
+  const knownId = toSubmissionId(params.postedId ?? params.savedId, newUuid());
+  const isSentForm =
+    params.isFormPost && !params.isSubmitPage && isSucceeded({ formId: params.formId, submissionId: knownId });
+
+  return isSentForm ? newUuid() : knownId;
+}
+
+type BotCheckParams = {
+  isFormPost: boolean;
+  isSubmitPage: boolean;
+  spamPreventionType: string;
+};
+
+/**
+ * Whether a post is turned away as a bot. The page that sends the form checks only the honeypot here, which is
+ * stateless, so a repeat passes it as the first post did: Turnstile comes after a repeat is recognised, in sendOnce.
+ * Other pages are checked with either.
+ */
+function isBotPost(req: Request, params: BotCheckParams): boolean {
+  if (!params.isFormPost) {
+    return false;
+  }
+
+  if (params.spamPreventionType === "honeypot") {
+    return !verifyHoneypot(req);
+  }
+
+  return !params.isSubmitPage && !verifyTurnstile(req);
 }
 
 /**
@@ -288,8 +358,13 @@ export function getFormViewHeadEnd(req: Request, siteConfig: XP.SiteConfig): str
           "module",
         ),
       )
+      // Turbo fetches the page again instead of showing its cached copy, so Back after a submission shows the form as
+      // it stands: empty, with a new submission id
+      .concat('<meta name="turbo-cache-control" content="no-cache">')
       // Moves focus to the error summary when it is shown
       .concat(createModuleScriptTag(assetUrl({ path: "scripts/designsystemet.mjs" })))
+      // Ignores repeated presses of a submit button, and loads a sent form again when Back restores it from the cache
+      .concat(createModuleScriptTag(assetUrl({ path: "scripts/form-submit-once.mjs" })))
       .concat(createStyleTag("styles/content-studio.min.css", req.mode !== "live"))
       .concat(createStyleTag("styles/main.min.css", includeStyles))
       .concat(createStyleTag("styles/form-h.min.css", spamPreventionType === "honeypot"))

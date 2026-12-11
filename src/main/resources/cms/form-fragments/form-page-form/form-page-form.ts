@@ -1,5 +1,5 @@
 import { getErrorLinks, process as processFields } from "/cms/form-fragments/fields/fields";
-import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
+import { type SubmitFormSettings, toSubmitFormParams } from "/cms/partials/submit-form/submit-form";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
@@ -19,7 +19,7 @@ export type ProcessParams = {
   content: ContentForm;
   pageNumber: number;
   headingLevel: HeadingLevel;
-  spamPreventionConfig: SpamPreventionConfig;
+  submitForm: SubmitFormSettings;
   /**
    * The page is shown inside another part (e.g. the form picker). The page's title and text are hidden,
    * and submitting it navigates the whole window, so the next page is shown on the form content itself.
@@ -54,7 +54,7 @@ export function process(raw: FormPageFormRaw, params: ProcessParams): string {
       ? getErrorLinks(params.content, params.partId, params.pageNumber)
       : {},
     fields: processFields(raw, pageId, params.values),
-    spamPreventionConfig: params.spamPreventionConfig,
+    ...toSubmitFormParams(params.submitForm, isSubmitPage(params.content, params.pageNumber)),
     backUrl:
       params.pageNumber > 1
         ? pageUrl({

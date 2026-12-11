@@ -1,6 +1,6 @@
 import { getErrorLinks, getFieldSummaries } from "/cms/form-fragments/fields/fields";
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
-import type { SpamPreventionConfig } from "/cms/partials/spam-prevention/spam-prevention.freemarker";
+import { type SubmitFormSettings, toSubmitFormParams } from "/cms/partials/submit-form/submit-form";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
@@ -22,7 +22,7 @@ export type ProcessParams = {
   isPreviewReviewPage: boolean;
   pageNumber: number;
   headingLevel: HeadingLevel;
-  spamPreventionConfig: SpamPreventionConfig;
+  submitForm: SubmitFormSettings;
 };
 
 const view = resolve("form-page-review.ftlh");
@@ -80,6 +80,6 @@ export function process(raw: FormPageReviewRaw | undefined, params: ProcessParam
       }),
     errorLinks,
     pageId,
-    spamPreventionConfig: params.spamPreventionConfig,
+    ...toSubmitFormParams(params.submitForm, !params.isPreviewReviewPage),
   });
 }
