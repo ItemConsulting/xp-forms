@@ -83,13 +83,14 @@ The `_submissionId` hidden input from `add-integration-redirect` is not a field,
 
 `process` in `form-page-review.ts` is split along the CLAUDE.md lines:
 
-1. `toReviewRows(pages, values, resolvedValues, partId)` → a flat list of rows tagged with their page index and `hidden` (pure).
+1. `toPageRows(pages, values, resolvedValues)` → a flat list of rows tagged with their page index and `hidden` (pure).
 2. `toPostedFields(rows)` → the hidden inputs (pure).
-3. `toVisibleRows(rows)` → the `ReviewRow`s passed to `review`, hidden fields left out (pure).
+3. `toVisibleRows(rows)` → the rows of the fields the user saw, hidden fields left out (pure), and `toInputRows(rows)` → the same as `ReviewRow`s, without the page index and `hidden`, as `review` gets them (pure).
 4. `getReviewRows(integrationId, formId, input)` → calls the integration, returns `undefined` when there is none, it returns nothing or it fails (the only XP call; in `lib/forms/extensions.ts`).
 5. `toCheckedRows(returned)` → validates the shape: `undefined` for `null` or `undefined` (use the default, log nothing), `{ rows }` when usable, and `{ problem }` on anything else, which the caller logs with the integration id (pure, unit-tested).
-6. `toReviewSections(rows, key)` → the rows nested into sections (pure); the only nesting step. Checked rows from `review` are grouped by `section` as described above. Without them, the visible rows from step 1 are grouped by their page index, so each page keeps its own heading as today.
-7. Build `PageReview` from the sections.
+6. `toListedRows(visibleRows, reviewRows)` → the rows to list, each with the key of its heading (pure): checked rows from `review` take their `section` as the key; without them, the visible rows from step 3 take their page index, so each page keeps its own heading as today. `getListedRows` in the fragment makes the call of step 4 and passes its result here.
+7. `toReviewSections(listedRows, pageId)` → the rows nested into sections, neighbouring rows with the same key under one heading, as described above (pure); the only nesting step.
+8. Build `PageReview` from the sections.
 
 The template's `Field` becomes `{ id, label, texts }`. `pageId` is the review page's own id (`${partId}-page-${reviewPageNumber}`), as today, not the page the field came from, so rows returned by `review` need no page. `id` is `${pageId}-${name}` when the row has a name and the name is unique among the listed rows, as today, otherwise `${pageId}-row-${index}`, so `<dt>` ids stay unique for rows without a name and for rows `review` gives the same name. (A form with a field name used twice fails the form check, `FormChecks.checkDuplicateNames`, so it is not a case this change handles.)
 
@@ -97,7 +98,7 @@ The error summary does not depend on these ids. On the review page, `errorLinks`
 
 ### The bean gets `getReviewRows(id, formId, input)`
 
-It calls `review` inside the `PortalRequestAccessor.callWith` that runs `extensions(req)`, as `values` and `post` are called since `add-integration-submit-hook`: find the definition by full id, check that `review` is a function, call it with the input, return the result as a native object or `null`. Exceptions are caught and logged with the integration id, and the bean returns `null`, as it does when `review` returns `undefined` or `null`. The TypeScript side treats `null` as "use the default" without logging again; only a non-null result that `toCheckedRows` rejects (its `problem`) is logged there. The call goes through `FormTypes.callMember(id, formId, "review", argument)`, where `argument` is a builder that ignores the request and locale and returns `input` in the form recorded by `add-integration-submit-hook` task 1.1 for arguments that cross into the integration's app, added by `add-integration-submit-hook`, so `review` runs in the form's context like the other member functions (`getContent()` is the form), so the argument crosses contexts the way that change settled.
+It calls `review` inside the `PortalRequestAccessor.callWith` that runs `extensions(req)`, as `values` and `post` are called since `add-integration-submit-hook`: find the definition by full id, check that `review` is a function, call it with the input, and return `{ result }` with what it returned, or `null`. The result is wrapped so that whatever `review` returned (a list, but also a string or a number) reaches `toCheckedRows` as it is, to be rejected there with a problem. Exceptions are caught and logged with the integration id, and the bean returns `null`, as it does when `review` returns `undefined` or `null`. The TypeScript side treats `null` as "use the default" without logging again; only a non-null result that `toCheckedRows` rejects (its `problem`) is logged there. The call goes through `FormTypes.callMember(id, formId, "review", argument)`, where `argument` is a builder that ignores the request and locale and returns `input` in the form recorded by `add-integration-submit-hook` task 1.1 for arguments that cross into the integration's app, added by `add-integration-submit-hook`, so `review` runs in the form's context like the other member functions (`getContent()` is the form), so the argument crosses contexts the way that change settled.
 
 ### Validation of the returned value
 

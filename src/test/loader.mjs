@@ -11,8 +11,10 @@ const STUBS = resolvePath(process.cwd(), "src/test/stubs");
 
 const STUBBED = {
   "/lib/forms/java": `${STUBS}/lib-forms-java.mts`,
+  "/lib/freemarker": `${STUBS}/lib-freemarker.mts`,
   "/lib/xp/auth": `${STUBS}/lib-xp-auth.mts`,
   "/lib/xp/common": `${STUBS}/lib-xp-common.mts`,
+  "/lib/xp/content": `${STUBS}/lib-xp-content.mts`,
   "/lib/xp/grid": `${STUBS}/lib-xp-grid.mts`,
   "/lib/xp/i18n": `${STUBS}/lib-xp-i18n.mts`,
   "/lib/xp/event": `${STUBS}/lib-xp-event.mts`,

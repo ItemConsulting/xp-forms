@@ -14,6 +14,7 @@ import no.item.forms.mapper.SubmitRequestMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -74,14 +75,38 @@ public class ExtensionsBean implements ScriptBean {
     }
   }
 
-  // What a function returned, for the scripts of this app: an object or a list as a copy, anything else as it is
-  private static Object toResult(ScriptValue value) {
+  /*
+    Calls the `review` function of the form type with `input` (see ReviewInput in packages/lib-forms), in the form's
+    context. Returns `{ result }` with what it returned, so that a list or a string reaches the script as it is, or null
+    when it returned nothing, the form type has no `review`, or it threw, which is logged here with the form type's id.
+    Whether the result can be used is decided by the caller.
+  */
+  public Object getReviewRows(String id, String formId, ScriptValue input) {
+    Map<String, Object> inputMap = input != null && input.isObject() ? input.getMap() : Map.of();
+
+    try {
+      return formTypes.callMember(id, formId, "review", (request, locale) -> new MapMapper(inputMap))
+              .map(value -> new MapMapper(Collections.singletonMap("result", toPlain(value))))
+              .orElse(null);
+    } catch (Exception e) {
+      LOG.error("The review function of the form type {} threw", id, e);
+      return null;
+    }
+  }
+
+  // A returned value as plain Java data, which MapMapper writes out: a map, a list, or the value itself
+  private static Object toPlain(ScriptValue value) {
     if (value.isObject()) {
-      return new MapMapper(value.getMap());
+      return value.getMap();
     } else if (value.isArray()) {
       return value.getList();
     } else {
       return value.getValue();
     }
+  }
+
+  // What a function returned, for the scripts of this app: an object or a list as a copy, anything else as it is
+  private static Object toResult(ScriptValue value) {
+    return value.isObject() ? new MapMapper(value.getMap()) : toPlain(value);
   }
 }

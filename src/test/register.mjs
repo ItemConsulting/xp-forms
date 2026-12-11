@@ -18,6 +18,9 @@ globalThis.log = {
   warning: (...args) => console.warn(...args),
 };
 
+// A view is only passed to the `/lib/freemarker` stub, so resolving it gives its path back
+globalThis.resolve = (path) => path;
+
 // Java beans are not available. A module may create its bean when it loads, but a test that reaches one of its methods
 // fails loudly. Values cross between script and Java unchanged.
 globalThis.__ = {

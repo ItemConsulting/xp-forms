@@ -1,16 +1,23 @@
-import { getErrorLinks, getFieldSummaries } from "/cms/form-fragments/fields/fields";
+import type { ReviewRow } from "@item-enonic-types/lib-forms";
+import { getErrorLinks } from "/cms/form-fragments/fields/fields";
 import type { HeadingLevel } from "/cms/form-fragments/form-page-form/form-page-form.freemarker";
 import { type SubmitFormSettings, toSubmitFormParams } from "/cms/partials/submit-form/submit-form";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
-import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm } from "/lib/forms/contents";
-import { normalizeFields, resolveValues } from "/lib/forms/json-schema";
 import type { PageErrors } from "/lib/forms/page-errors";
+import {
+  getListedRows,
+  type ListedRow,
+  type PageRow,
+  toGroups,
+  toListingParams,
+  toResolvedPageRows,
+} from "/lib/forms/review-listing";
 import { render } from "/lib/freemarker";
 import { localize } from "/lib/xp/i18n";
 import { pageUrl } from "/lib/xp/portal";
 import type { FormPageReview as FormPageReviewRaw } from ".";
-import type { PageReview } from "./form-page-review.freemarker";
+import type { PageReview, PostedField, Section } from "./form-page-review.freemarker";
 
 export type ProcessParams = {
   locale: string;
@@ -28,12 +35,9 @@ export type ProcessParams = {
 const view = resolve("form-page-review.ftlh");
 
 export function process(raw: FormPageReviewRaw | undefined, params: ProcessParams): string {
-  const resolvedValues = resolveValues(params.values, normalizeFields(params.content));
-
+  const listing = toListingParams(params.content, params.values, params.locale);
+  const pageRows = toResolvedPageRows(listing);
   const pageId = `${params.partId}-page-${params.pageNumber}`;
-
-  // The fields are on the form pages, so the links in the error summary lead to the page that has the field
-  const errorLinks = getErrorLinks(params.content, params.partId);
 
   return render<PageReview>(view, {
     ...params.pageErrors,
@@ -48,18 +52,8 @@ export function process(raw: FormPageReviewRaw | undefined, params: ProcessParam
         key: "part.formView.reviewPageTitle",
         locale: params.locale,
       }),
-    sections: forceArray(params.content.data.pages).map((page) => ({
-      title: page.title,
-      // Prefixed with this page's id, so the links in the error summary can point to the answers listed here
-      fields: getFieldSummaries(page, pageId).map((field) => ({
-        id: field.id,
-        label: field.label,
-        name: field.name,
-        hidden: field.hidden,
-        values: forceArray(params.values[field.name]),
-        valuesResolved: forceArray(resolvedValues[field.name]),
-      })),
-    })),
+    sections: toReviewSections(getListedRows(listing, pageRows), pageId),
+    postedFields: toPostedFields(pageRows),
     backUrl: pageUrl({
       path: params.content._path,
       params: {
@@ -78,8 +72,45 @@ export function process(raw: FormPageReviewRaw | undefined, params: ProcessParam
         key: "part.formView.reviewPageButtonText",
         locale: params.locale,
       }),
-    errorLinks,
+    // The fields are on the form pages, so the links in the error summary lead to the page that has the field
+    errorLinks: getErrorLinks(params.content, params.partId),
     pageId,
     ...toSubmitFormParams(params.submitForm, !params.isPreviewReviewPage),
   });
+}
+
+/** The hidden inputs that post the answers: every field's raw values, whatever the listing shows */
+export function toPostedFields(rows: PageRow[]): PostedField[] {
+  return rows.map((row) => ({ name: row.name, values: row.values }));
+}
+
+/**
+ * The listed rows nested into the template's sections, each row with the id of its term. Neighbouring rows with the
+ * same key share a heading, titled by the section of the first of them.
+ */
+export function toReviewSections(listed: ListedRow[], pageId: string): Section[] {
+  const ids = toRowIds(
+    listed.map((item) => item.row),
+    pageId,
+  );
+
+  return toGroups(
+    listed.map(({ row, key }, index) => ({
+      key,
+      title: row.section,
+      item: { id: ids[index], label: row.label, texts: row.texts },
+    })),
+  ).map((group) => ({ title: group.title, fields: group.items }));
+}
+
+/**
+ * The id of each row's term, prefixed with the review page's id: from the row's name when no other listed row has it,
+ * and from its position otherwise, so that the ids stay unique for rows without a name and rows with the same name
+ */
+export function toRowIds(rows: ReviewRow[], pageId: string): string[] {
+  return rows.map((row, index) =>
+    row.name && rows.filter((other) => other.name === row.name).length === 1
+      ? `${pageId}-${row.name}`
+      : `${pageId}-row-${index}`,
+  );
 }

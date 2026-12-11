@@ -59,6 +59,56 @@ export type FormExtension = {
    * `FormSubmitRequest<{ subject: string }>`, is accepted.
    */
   post?(req: FormSubmitRequest): FormSubmitResponse | undefined;
+
+  /**
+   * Customizes what the review page and the read-only preview of a form using the integration list. It gets the
+   * answers as they would be listed, one row per visible field in form order, and returns the rows to list instead:
+   * combine rows (a date entered as day, month and year), drop rows (one of two fields holding the same thing), relabel
+   * and reorder them. Neighbouring rows with the same `section` are listed under one heading with that title.
+   *
+   * Display only: what is posted, validated, saved and sent in the event is unchanged, so `review` must change how the
+   * answers are presented, never what they mean. Return `undefined` or `null` to list the answers as they would be
+   * without `review`, for example for a form it does not customize. A `review` that throws or returns something that is
+   * not a list of rows is logged, and the answers are listed as without it. Rows are text: markup in them is shown as
+   * it is. It runs in the form's context, on every render of the review page and the preview, so keep it fast.
+   */
+  review?(input: ReviewInput): ReviewRow[] | null | undefined;
+};
+
+/** What an integration's `review` gets */
+export type ReviewInput = {
+  /** The answers as the review page would list them: one row per visible field, in form order */
+  rows: ReviewRow[];
+
+  /**
+   * The values of the form's fields, hidden fields included, keyed by field name: raw, with option values rather than
+   * their texts. Parameters that are not fields (the submission id, the honeypot, a Turnstile token) are left out.
+   */
+  values: SubmittedValues;
+
+  /** The form's language, for formatting */
+  locale: string;
+
+  /** The id of the form content */
+  formId: string;
+};
+
+/** One row of the answers on the review page: a label and the texts listed under it */
+export type ReviewRow = {
+  /** The heading the row is listed under. The title of the field's page on the rows `review` gets. */
+  section: string;
+
+  /** The name of the field. Always set on the rows `review` gets. */
+  name?: string;
+
+  /** The label the row is listed with */
+  label: string;
+
+  /** The raw values, such as option values. Always set on the rows `review` gets, and not listed. */
+  values?: string[];
+
+  /** What is listed under the label, one item per value. An empty list shows the "not provided" text. */
+  texts: string[];
 };
 
 /**

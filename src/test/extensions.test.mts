@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type SubmitOutcome, toSubmitOutcome } from "/lib/forms/extensions";
+import { type SubmitOutcome, toCheckedRows, toSubmitOutcome } from "/lib/forms/extensions";
 
 /** Asserts a failure with status 500, no message and no errors, whose `problem` says what could not be read */
 function assertUnreadable(outcome: SubmitOutcome): void {
@@ -144,5 +144,62 @@ describe("toSubmitOutcome", () => {
         { ok: false, status: 400, message: "Card refused", errors: {}, showGeneralMessage: false },
       );
     });
+  });
+});
+
+describe("toCheckedRows", () => {
+  const row = { section: "About you", name: "email", label: "Email", values: ["a@example.com"], texts: ["a@example.com"] };
+
+  it("accepts a list of rows", () => {
+    assert.deepEqual(toCheckedRows([row]), { rows: [row] });
+  });
+
+  it("accepts an empty list, which lists no answers", () => {
+    assert.deepEqual(toCheckedRows([]), { rows: [] });
+  });
+
+  it("accepts a combined row without name and values, and one without texts", () => {
+    const combined = { section: "About you", label: "Date of birth", texts: [] };
+
+    assert.deepEqual(toCheckedRows([combined]), { rows: [combined] });
+  });
+
+  it("accepts a row with an empty section, and a name that arrived as null", () => {
+    const untitled = { section: "", name: null, label: "Note", texts: ["x"] };
+
+    assert.deepEqual(toCheckedRows([untitled]), { rows: [untitled] });
+  });
+
+  for (const value of [undefined, null]) {
+    it(`gives the default listing, without a problem, for ${value}`, () => {
+      assert.equal(toCheckedRows(value), undefined);
+    });
+  }
+
+  const unusable: [string, unknown][] = [
+    ["a string", "oops"],
+    ["a row without section", [{ label: "Email", texts: [] }]],
+    ["a row without label", [{ section: "About you", texts: [] }]],
+    ["a row with an empty label", [{ section: "About you", label: "", texts: [] }]],
+    ["null in the list", [null]],
+    ["a number in the list", [1]],
+    ["texts that are a string", [{ section: "About you", label: "Email", texts: "x" }]],
+    ["texts with a number", [{ section: "About you", label: "Email", texts: ["x", 1] }]],
+    ["a name that is a number", [{ section: "About you", name: 1, label: "Email", texts: [] }]],
+  ];
+
+  for (const [description, value] of unusable) {
+    it(`rejects ${description}, saying why`, () => {
+      const checked = toCheckedRows(value);
+
+      assert.ok(checked && "problem" in checked && checked.problem.length > 0, JSON.stringify(checked));
+    });
+  }
+
+  it("rejects the whole list when one row is unusable", () => {
+    const checked = toCheckedRows([row, { section: "About you", texts: [] }]);
+
+    assert.ok(checked && "problem" in checked);
+    assert.match(checked.problem, /row 1/);
   });
 });

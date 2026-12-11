@@ -41,9 +41,18 @@ describe("toSubmitParams", () => {
     });
   });
 
-  it("leaves out the honeypot field, the Turnstile token and the page number", () => {
+  it("leaves out the honeypot field, the Turnstile token, the page number and the submission id", () => {
     assert.deepEqual(
-      toSubmitParams({ email: "ola@example.com", website: "", "cf-turnstile-response": "token", page: "2" }, fields),
+      toSubmitParams(
+        {
+          email: "ola@example.com",
+          website: "",
+          "cf-turnstile-response": "token",
+          page: "2",
+          _submissionId: "3f0c8f2e-6a1d-4c39-9d43-2b7f4c1e8a90",
+        },
+        fields,
+      ),
       { email: "ola@example.com" },
     );
   });

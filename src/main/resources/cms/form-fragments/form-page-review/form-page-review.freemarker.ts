@@ -13,7 +13,10 @@ export type PageReview = ErrorSummaryExtras &
     headingLevelInt: HeadingLevel;
     sectionHeadingLevelInt: number;
     text?: string;
+    /** The answers to list, each section under its own heading */
     sections: Section[];
+    /** The hidden inputs that post the answers: every field of the form, hidden fields included */
+    postedFields: PostedField[];
     submitButtonText: string;
     errors: Errors;
     /** The URL to each field on its form page, by the name of the field */
@@ -22,16 +25,21 @@ export type PageReview = ErrorSummaryExtras &
   };
 
 export type Section = {
+  /** The heading's text. A section with an empty title is listed without a heading. */
   title: string;
   fields: Field[];
 };
 
+/** One answer as it is listed: a label and the texts under it */
 export type Field = {
   id: string;
-  name: string;
   label: string;
+  /** What is listed, one item per value. An empty list shows the "not provided" text. */
+  texts: string[];
+};
+
+/** A field's raw values, posted from the review page */
+export type PostedField = {
+  name: string;
   values: string[];
-  valuesResolved: string[];
-  /** A hidden field is not listed among the answers, but its value is still posted */
-  hidden?: boolean;
 };

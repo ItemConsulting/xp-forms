@@ -10,3 +10,5 @@ apis:
   - "json-schema"
   # A frontend that renders the form itself (such as Next.js through Guillotine) sends the values here
   - "submit"
+  # ...and gets the listing of its review page from here
+  - "review"

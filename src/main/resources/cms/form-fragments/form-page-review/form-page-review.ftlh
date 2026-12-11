@@ -10,9 +10,8 @@
 [#-- @ftlvariable name="section.fields" type="java.util.List" --]
 [#-- @ftlvariable name="field.id" type="String" --]
 [#-- @ftlvariable name="field.label" type="String" --]
-[#-- @ftlvariable name="field.name" type="String" --]
-[#-- @ftlvariable name="field.values" type="java.util.List<String>" --]
-[#-- @ftlvariable name="field.valuesResolved" type="java.util.List<String>" --]
+[#-- @ftlvariable name="field.texts" type="java.util.List<String>" --]
+[#-- @ftlvariable name="postedFields" type="java.util.List" --]
 [#-- @ftlvariable name="submitButtonText" type="String" --]
 [#-- @ftlvariable name="errors" type="java.util.Map" --]
 [#-- @ftlvariable name="errorLinks" type="java.util.Map" --]
@@ -68,12 +67,10 @@
 
       [@listSections /]
 
-      [#-- Create input-text fields to submit all values of the form, also those of hidden fields --]
-      [#list sections as section]
-        [#list section.fields![] as field]
-          [#list field.values![] as value]
-            <input type="hidden" name="${field.name}" value="${value}">
-          [/#list]
+      [#-- Post every value of the form, also those of hidden fields and of fields the listing leaves out --]
+      [#list postedFields as postedField]
+        [#list postedField.values![] as value]
+          <input type="hidden" name="${postedField.name}" value="${value}">
         [/#list]
       [/#list]
     [/@SubmitForm.render]
@@ -81,28 +78,28 @@
 [/#if]
 
 [#macro listSections]
+  [#-- Hidden fields are not answers from the user, so they are not among the sections, and a page with only hidden
+       fields has none --]
   [#list sections as section]
-    [#-- Hidden fields are not answers from the user, so they are not listed.
-         A section without any other fields is left out. --]
-    [#list (section.fields![])?filter(field -> !(field.hidden!false))]
-      <div class="form-view--review-section">
-        <h${sectionHeadingLevelInt?c}>${section.title!}</h${sectionHeadingLevelInt?c}>
+    <div class="form-view--review-section">
+      [#if section.title?has_content]
+        <h${sectionHeadingLevelInt?c}>${section.title}</h${sectionHeadingLevelInt?c}>
+      [/#if]
 
-        <dl>
-          [#items as field]
-            <dt id="${field.id}">${field.label!}</dt>
+      <dl>
+        [#list section.fields![] as field]
+          <dt id="${field.id}">${field.label!}</dt>
 
-            [#list field.valuesResolved![] as valueResolved]
-              <dd>
-                [#-- Each line is escaped, since the answers come from the user --]
-                [#list (valueResolved!"")?split("\n") as line]${line}[#sep]<br>[/#sep][/#list]
-              </dd>
-            [#else]
-              <dd><i>${portal.localize("part.formView.notProvided")}</i></dd>
-            [/#list]
-          [/#items]
-        </dl>
-      </div>
-    [/#list]
+          [#list field.texts![] as text]
+            <dd>
+              [#-- Each line is escaped, since the answers come from the user --]
+              [#list (text!"")?split("\n") as line]${line}[#sep]<br>[/#sep][/#list]
+            </dd>
+          [#else]
+            <dd><i>${portal.localize("part.formView.notProvided")}</i></dd>
+          [/#list]
+        [/#list]
+      </dl>
+    </div>
   [/#list]
 [/#macro]

@@ -1,6 +1,5 @@
 ---
 "xp-forms": minor
-"@item-enonic-types/lib-forms": minor
 ---
 
 An integration's `post` can return a `redirect`, an absolute `http`/`https` URL or a path starting with `/`, to send the

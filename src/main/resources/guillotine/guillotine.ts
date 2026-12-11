@@ -1,5 +1,6 @@
 import type { DataFetchingEnvironment, Extensions, GraphQL, LocalContextRecord } from "@enonic-types/guillotine";
 import type { FormPageForm } from "/cms/form-fragments";
+import { REVIEW_API, SUBMIT_API, toApiKey } from "/lib/forms/api-form";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
 import { getReachable, type LookupPickerContent, toAvailableOptions, toPickerOptions } from "/lib/forms/form-picker";
@@ -71,8 +72,6 @@ const OBJECT_TYPE_FORM_SPAM_PREVENTION = "no_item_forms_FormSpamPrevention";
 const ENUM_FIELD_PROPS_INPUT_PROPERTIES = `${OBJECT_TYPE_FIELD_PROPS_INPUT_PROPERTIES}_OptionEnum`;
 const ENUM_FIELD_PROPS_SELECT_PROPERTIES = `${OBJECT_TYPE_FIELD_PROPS_SELECT_PROPERTIES}_OptionEnum`;
 const ENUM_FIELD_PROPS_CHECKBOX_PROPERTIES = `${OBJECT_TYPE_FIELD_PROPS_CHECKBOX_PROPERTIES}_OptionEnum`;
-
-const API_SUBMIT = "no.item.forms:submit";
 
 // The `data` of a form puts the form's language in the local context of everything under it
 type FormLocalContext = LocalContextRecord & {
@@ -382,6 +381,12 @@ export function extensions(graphQL: GraphQL): Extensions {
           submitUrl: {
             type: graphQL.nonNull(graphQL.GraphQLString),
           },
+          // Where to post the values of every page, as form parameters, when the visitor reaches the
+          // review step, to get the answers listed as the form's review page would list them: the
+          // sections, each with its rows of label and texts. Absolute, on the form's site.
+          reviewUrl: {
+            type: graphQL.nonNull(graphQL.GraphQLString),
+          },
           // What the submit API checks before it sends the form, as chosen in the site's config
           spamPrevention: {
             type: graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM_SPAM_PREVENTION)),
@@ -536,18 +541,8 @@ export function extensions(graphQL: GraphQL): Extensions {
             },
             parentLocalContext: env.localContext,
           }),
-        // Guillotine is served from the root of the project, where the API is not mounted, so the URL
-        // is made from the form's site instead
-        submitUrl: (env: Env<ContentForm>) => {
-          const site = getSite({ key: env.source._id });
-
-          return apiUrl({
-            api: API_SUBMIT,
-            path: env.source._id,
-            type: "absolute",
-            baseUrl: site ? pageUrl({ id: site._id, type: "absolute" }) : undefined,
-          });
-        },
+        submitUrl: (env: Env<ContentForm>) => getFormApiUrl(SUBMIT_API, env.source._id),
+        reviewUrl: (env: Env<ContentForm>) => getFormApiUrl(REVIEW_API, env.source._id),
         spamPrevention: (env: Env<ContentForm>) => {
           const siteConfig = getFormSiteConfig(getSite({ key: env.source._id }));
           const type = getSpamPreventionType(siteConfig);
@@ -632,4 +627,19 @@ function getFormSiteConfig(site: { _id: string } | null): XP.SiteConfig | null {
 
 function unresolvableType(): never {
   throw new Error("No field returns a form fragment interface, so its type is never resolved");
+}
+
+/**
+ * The absolute URL of one of this application's APIs for a form. Guillotine is served from the root of the project,
+ * where the API is not mounted, so the URL is made from the form's site instead.
+ */
+function getFormApiUrl(apiName: string, formId: string): string {
+  const site = getSite({ key: formId });
+
+  return apiUrl({
+    api: toApiKey(apiName),
+    path: formId,
+    type: "absolute",
+    baseUrl: site ? pageUrl({ id: site._id, type: "absolute" }) : undefined,
+  });
 }

@@ -1,8 +1,8 @@
 import type { Request, Response } from "@enonic-types/core";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
 import type { SubmittedValues } from "/cms/parts/form-view/form-view.freemarker";
+import { getFormOfSite, SUBMIT_API } from "/lib/forms/api-form";
 import { forceArray } from "/lib/forms/arrays";
-import type { ContentForm } from "/lib/forms/contents";
 import { getFormType, type SubmitFailure } from "/lib/forms/extensions";
 import { verify as verifyHoneypot } from "/lib/forms/honeypot";
 import { newUuid } from "/lib/forms/java";
@@ -12,15 +12,14 @@ import { type SendResult, sendOnce } from "/lib/forms/send-once";
 import { getSpamPreventionType } from "/lib/forms/spam-prevention";
 import { SUBMISSION_ID_FIELD, toSubmissionId, withoutSubmissionId } from "/lib/forms/submission-id";
 import { FIELD_TURNSTILE_RESPONSE } from "/lib/forms/turnstile";
-import { get as getOne, getSite as getSiteOfContent } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
-import { getSite, getSiteConfig } from "/lib/xp/portal";
+import { getSiteConfig } from "/lib/xp/portal";
 
 /*
   A frontend that renders the form itself validates each page as the visitor goes, against the JSON
   Schema of the page in Guillotine, and posts here once, when the visitor sends the form. The values of
   every page arrive as form parameters (application/x-www-form-urlencoded). The form's id is the last
-  segment of the path, as in ".../_/no.item.forms:submit/<id>", so that no field name can clash with it.
+  segment of the path, as in ".../_/no.item.forms:submit/<id>" (see /lib/forms/api-form).
 
   The values are validated again here, against the schema of every page, before the same "form.submit"
   event as the form-view part is sent. Only a form on the site the API is called on can be sent, and,
@@ -45,14 +44,13 @@ export function POST(req: Request<{ params: SubmittedValues }>): Response {
   // A frontend can post the same `_submissionId` again, so a retry is recognised as the same submission
   const submissionId = toSubmissionId(req.params[SUBMISSION_ID_FIELD], newUuid());
   const values = withoutSubmissionId(req.params);
-  const formId = getFormIdFromPath(req.path);
-  const content = formId ? getOne<ContentForm>({ key: formId }) : null;
-  const site = getSite();
+  const form = getFormOfSite(req, SUBMIT_API);
 
-  // The site decides the spam prevention, and is sent along in the event, so it has to be the form's
-  if (content?.type !== "no.item.forms:form" || !site || getSiteOfContent({ key: content._id })?._id !== site._id) {
+  if (!form) {
     return { status: 404 };
   }
+
+  const { content, site } = form;
 
   const locale = getLocale({ content, site });
   const formType = getFormType(content.data.integrationId, content._id);
@@ -116,15 +114,6 @@ function toFailedResult(outcome: SubmitFailure, generalMessage: string): SubmitR
     message: outcome.showGeneralMessage ? generalMessage : outcome.message,
     errors: Object.keys(outcome.errors).length > 0 ? outcome.errors : undefined,
   };
-}
-
-/** The segment of the path after the API's name, or undefined when there is none */
-function getFormIdFromPath(path: string): string | undefined {
-  const marker = `/${app.name}:submit/`;
-  const index = path.indexOf(marker);
-  const formId = index === -1 ? "" : path.substring(index + marker.length).split("/")[0];
-
-  return formId ? decodeURIComponent(formId) : undefined;
 }
 
 function json(status: number, body: SubmitResult): Response {

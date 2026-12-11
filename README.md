@@ -275,11 +275,92 @@ Two tabs with the same form in one session share the saved answers, and so the s
 the page that sends the form when the other tab's submission succeeds gets that outcome when it is sent, and its own
 answers are not sent.
 
+#### Customizing the review page
+
+The review page and the read-only preview (`?page=0`) list one row per visible field, with its label and answer, under
+the title of its page. Give a form type a `review` function to list something else: one row for a date asked as day,
+month and year, or only one of two fields that hold the same thing.
+
+`review` gets an object with:
+
+- `rows`: the rows as they would be listed, in form order. Each has `section` (the title of the field's page), `name`,
+  `label`, `values` (the raw values, such as an option's value) and `texts` (what is shown, such as the option's text).
+  Hidden fields have no row.
+- `values`: the raw values of the form's fields, hidden fields included, keyed by field name, as `post` gets them in
+  `req.params`. A field left empty is not in it, and a checkboxes field with nothing checked is an empty list.
+  Parameters that are not fields, such as the submission id, the honeypot field and a Turnstile token, are left out.
+- `locale`: the form's language, for formatting.
+- `formId`: the id of the form content.
+
+It returns the rows to list instead. A row needs `section`, `label` and `texts`; `name` and `values` can be left out.
+Neighbouring rows with the same `section` are listed under one heading with that title, so give rows a new `section` to
+add a heading, change it to move a row under another heading (placed next to its rows), and drop every row of a page to
+remove its heading. Rows with the section `""` are listed without a heading. A row with no `texts` shows "not provided".
+
+```typescript
+import type { Extensions, FormExtension, ReviewInput, ReviewRow } from "@item-enonic-types/lib-forms";
+
+// XP's script engine has no Intl, and toLocaleDateString ignores the locale, so the month names are written out
+const MONTHS: Record<string, string[]> = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  no: ["januar", "februar", "mars", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "desember"],
+};
+
+function first(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+function toDateText(input: ReviewInput): string[] {
+  const months = MONTHS[input.locale.split("-")[0]] ?? MONTHS.en;
+  const month = months[parseInt(first(input.values.month), 10) - 1];
+  const day = first(input.values.day);
+  const year = first(input.values.year);
+
+  return day && month && year ? [`${parseInt(day, 10)} ${month} ${year}`] : [];
+}
+
+// Day, month and year are listed as one row, where the day was
+function combineDate(rows: ReviewRow[], input: ReviewInput): ReviewRow[] {
+  return rows
+    .filter((row) => row.name !== "month" && row.name !== "year")
+    .map((row) => (row.name === "day" ? { section: row.section, label: "Date of birth", texts: toDateText(input) } : row));
+}
+
+// The email the user typed wins over the prefilled one
+function dropPrefilledEmail(rows: ReviewRow[], input: ReviewInput): ReviewRow[] {
+  return first(input.values.email) ? rows.filter((row) => row.name !== "prefilledEmail") : rows;
+}
+
+export const extensions: Extensions = () =>
+  ({
+    id: "application",
+    displayName: "Application",
+    review: (input) => dropPrefilledEmail(combineDate(input.rows, input), input),
+  }) satisfies FormExtension;
+```
+
+To customize only some forms, return `undefined` (or `null`) for the others, for example by `input.formId`: their review
+page lists the answers as without `review`.
+
+- **It is display only.** What is posted from the review page, validated, saved and sent in the event is unchanged:
+  `day`, `month` and `year` are still sent, and so is a row's field that `review` dropped. So change how the answers are
+  presented, never what they mean.
+- **Rows are text.** Markup in a label, a text or a section is shown as it is, and a line break in a text starts a new
+  line.
+- **A failure falls back to the default listing.** When `review` throws, or returns something that is not a list of
+  rows, the error is logged with the form type's id, and the answers are listed as without it, so the user can still
+  send the form.
+- **Keep it fast.** It runs, in the form's context, every time the review page or the preview is shown, so a slow
+  `review` (one that fetches labels from an API, for example) delays them.
+- **Headless frontends get the same rows.** The [`review` API](#building-the-review-page) answers with the listing
+  that `review` shapes, so a frontend that renders the form itself shows the same review page.
+
 ## Headless frontends
 
 A frontend that renders the form itself, such as Next.js through Guillotine, reads the form from
-`data` on `no_item_forms_Form`, validates each page against its `validationSchema`, and posts the
-values to the `submit` API once the visitor sends the form.
+`data` on `no_item_forms_Form`, validates each page against its `validationSchema`, gets the listing
+of its review page from the `review` API, and posts the values to the `submit` API once the visitor
+sends the form.
 
 `data` is the type Guillotine generates from the content type, with a few changes:
 
@@ -293,7 +374,8 @@ values to the `submit` API once the visitor sends the form.
 - **Texts left empty are filled in** with the defaults, in the form's language: the submit button of
   each page, and the title and submit button of the review page.
 - **Options missing a text or value are left out.**
-- **Each page has a `validationSchema`**, and the form itself has `submitUrl` and `spamPrevention`.
+- **Each page has a `validationSchema`**, and the form itself has `submitUrl`, `reviewUrl` and
+  `spamPrevention`.
 
 ```graphql
 query ($path: ID!) {
@@ -302,6 +384,7 @@ query ($path: ID!) {
       ... on no_item_forms_Form {
         _id
         submitUrl
+        reviewUrl
         spamPrevention { type turnstileSiteKey honeypotFieldName }
         data {
           pages {
@@ -400,6 +483,52 @@ A pattern that is not a regular expression is left out of the schema. Content St
 the editor when the form is saved, along with other flags after a pattern, which are not checked,
 fields that share a name, and fields the form type expects but the form lacks. A form with any of
 these cannot be published.
+
+### Building the review page
+
+When the visitor reaches the review step, post the values of **every page** to `reviewUrl`, as form
+parameters, the same way as you post them to `submitUrl`. The answer is the listing the form's review
+page would show for them, with the form type's [`review`](#customizing-the-review-page) applied: a day,
+month and year it combines into one date are one row here too.
+
+```typescript
+const response = await fetch(form.reviewUrl, {
+  method: "POST",
+  body: new URLSearchParams(answers), // the values of every page, as for submitUrl
+  cache: "no-store",
+});
+const { sections } = await response.json();
+```
+
+```json
+{
+  "sections": [
+    {
+      "title": "About you",
+      "rows": [
+        { "name": "day", "label": "Date of birth", "texts": ["12 March 1990"] },
+        { "name": "email", "label": "Email", "texts": ["ann@example.com"] },
+        { "name": "phone", "label": "Phone", "texts": [] }
+      ]
+    }
+  ]
+}
+```
+
+- **List the sections in order**, each under a heading with its `title`, and its rows as a label
+  with the `texts` under it, one per value. A section whose `title` is `""` has no heading. Each
+  form page has its own section, also when two pages share a title.
+- **The texts are plain text.** Escape them, and start a new line at each line break.
+- **An empty answer has no texts.** Show your own "not provided" text for it. The answer has no
+  interface texts at all: the review page's title and button text are in `reviewPage`.
+- **`name` links a row back to its field**, for a "change" link to the page with it. A row that
+  `review` made up may have none.
+- **It sends nothing.** The answers are not validated, checked for spam, saved or sent, and the
+  submission id and the Turnstile token are ignored, so a token is still unused for `submitUrl`.
+- **Ask for it once per review step**, not on every change: it runs the form type's `review`, which
+  gets the request to the API, as `post` does through the submit API.
+
+The API answers `404` for an id that is not a form on the site it is called on.
 
 ### Sending the form
 

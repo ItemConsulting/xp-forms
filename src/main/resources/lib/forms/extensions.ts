@@ -4,6 +4,8 @@ import type {
   FormSubmitResponse,
   Integration,
   ReferenceSchema,
+  ReviewInput,
+  ReviewRow,
   SubmittedValues,
 } from "@item-enonic-types/lib-forms";
 import type { Errors } from "/cms/partials/error-summary/error-summary";
@@ -56,6 +58,7 @@ const extensionsBean = __.newBean<{
   getPrepopulationValues(id: string, formId: string | null): Record<string, unknown> | undefined;
   getFormType(id: string, formId: string | null): FormTypeRaw | null;
   postSubmission(id: string, formId: string, params: ScriptValue, form: ScriptValue): PostSubmissionRaw;
+  getReviewRows(id: string, formId: string, input: ScriptValue): { result: unknown } | null;
 }>("no.item.forms.ExtensionsBean");
 
 export function getIntegrations(formId?: string): AppIntegration[] {
@@ -124,6 +127,84 @@ export function postSubmission(
   }
 
   return outcome;
+}
+
+/** What `review` returned: rows to list, or why they cannot be used. Undefined means the default listing. */
+export type CheckedRows = { rows: ReviewRow[] } | { problem: string } | undefined;
+
+/**
+ * The rows the form's integration wants the review page to list, from its `review`. Undefined without an integration,
+ * when it has no `review` or returned nothing, and when it threw (logged by the bean) or returned something that is not
+ * a list of rows (logged here with the integration's id): the review page then lists the answers as without `review`.
+ */
+export function getReviewRows(
+  integrationId: string | undefined,
+  formId: string,
+  input: ReviewInput,
+): ReviewRow[] | undefined {
+  if (!integrationId) {
+    return undefined;
+  }
+
+  const raw = __.toNativeObject(extensionsBean.getReviewRows(integrationId, formId, __.toScriptValue(input)));
+  const checked = toCheckedRows(raw === null || raw === undefined ? undefined : raw.result);
+
+  if (checked && "problem" in checked) {
+    log.error(
+      `The review function of the form type ${integrationId} returned rows that cannot be used: ${checked.problem}`,
+    );
+    return undefined;
+  }
+
+  return checked?.rows;
+}
+
+/**
+ * Checks what `review` returned. `undefined` and `null` mean "no customization". Otherwise it must be a list of rows,
+ * each with a string `section` (which may be empty), a non-empty string `label`, a list of strings `texts`, and a
+ * `name` that is a string when it is given. One unusable row rejects the whole list, so the user never sees a
+ * half-customized page.
+ */
+export function toCheckedRows(value: unknown): CheckedRows {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+
+  if (!Array.isArray(value)) {
+    return { problem: "the result is not a list" };
+  }
+
+  const problems = value
+    .map((row, index) => {
+      const problem = getRowProblem(row);
+      return problem ? `row ${index}: ${problem}` : undefined;
+    })
+    .filter((problem): problem is string => problem !== undefined);
+
+  return problems.length > 0 ? { problem: problems.join("; ") } : { rows: value as ReviewRow[] };
+}
+
+function getRowProblem(row: unknown): string | undefined {
+  if (!isRecord(row)) {
+    return "not an object";
+  }
+
+  if (typeof row.section !== "string") {
+    return "section is not a string";
+  }
+
+  if (typeof row.label !== "string" || row.label === "") {
+    return "label is not a non-empty string";
+  }
+
+  if (!Array.isArray(row.texts) || !row.texts.every((text) => typeof text === "string")) {
+    return "texts is not a list of strings";
+  }
+
+  // A name left undefined in the script can arrive as null
+  return row.name !== undefined && row.name !== null && typeof row.name !== "string"
+    ? "name is not a string"
+    : undefined;
 }
 
 const UNREADABLE_STATUS = 500;

@@ -11,7 +11,7 @@
 - [ ] 2.2 Make the resolver catch an exception from `values()`, log it with `log.error` naming the form's id and the integration's id, and return `{}`. Verify with `npm run check`, and in task 4.1.
 - [ ] 2.3 Document the field in the README's "Headless frontends" section: add `prepopulatedValues` to the list of changes to `data`'s form and to the example query, explain its keys and shapes (the same as the normalized values validated against `validationSchema`), that values depending on the visitor need the visitor's identity on the Guillotine request, that it must be queried in a request that is not cached or shared between visitors (with a `cache: "no-store"` example), and to ask for it only on the form the visitor chose rather than on every form in `reachableForms`. Verify that the example query runs as written in task 4.1.
 - [ ] 2.4 Update the TSDoc of `values` in `packages/lib-forms/src/index.ts`: it also runs when a headless frontend reads the form's `prepopulatedValues` through Guillotine, as the user of that request, with the form and its site as the current content and site. Verify with `npm run check` (the `check:types:lib-forms` step).
-- [ ] 2.5 Add a changeset (minor for `xp-forms` and `@item-enonic-types/lib-forms`) describing the new field, and verify `npx changeset status` lists both packages.
+- [ ] 2.5 Add a changeset (minor for `xp-forms` only, since the types package follows the app's version) describing the new field, and verify `npx changeset status` lists `xp-forms`.
 
 ## 3. Checks
 

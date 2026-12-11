@@ -5,7 +5,7 @@
 */
 import type { Request } from "@enonic-types/core";
 import { listener } from "@enonic-types/lib-event";
-import type { Extensions, FormEvent, FormExtension, FormSubmitRequest, ReferenceSchema } from "./index";
+import type { Extensions, FormEvent, FormExtension, FormSubmitRequest, ReferenceSchema, ReviewRow } from "./index";
 
 /* Typing the integration definition */
 
@@ -219,3 +219,38 @@ interface CountValues {
 
 // @ts-expect-error: a submitted value is a string or a list of strings
 export type CountEvent = FormEvent<CountValues>;
+
+/* Review function */
+
+// Review function typed with the package
+export const reviewRelabelled: FormExtension = {
+  id: "date",
+  displayName: "Date",
+  review: (input) => input.rows.map((row) => (row.name === "email" ? { ...row, label: "Your email" } : row)),
+};
+
+// Combined row without raw values
+export const reviewCombined: FormExtension = {
+  id: "date",
+  displayName: "Date",
+  review: (input) => [
+    { section: "About you", label: "Date of birth", texts: [`${input.values.day}.${input.values.month}`] },
+  ],
+};
+
+// Returned row without a label
+export const reviewWithoutLabel: FormExtension = {
+  id: "date",
+  displayName: "Date",
+  // @ts-expect-error: a row needs a `label`
+  review: () => [{ section: "About you", texts: ["12 March 1990"] }],
+};
+
+// Returning nothing customizes nothing
+export const reviewNothing: FormExtension = {
+  id: "date",
+  displayName: "Date",
+  review: (input) => (input.formId === "a1" ? input.rows : undefined),
+};
+
+export const reviewRow: ReviewRow = { section: "", label: "Note", texts: [] };
