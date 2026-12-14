@@ -1,6 +1,6 @@
 {
   "name": "@item-enonic-types/lib-forms",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0-beta.4",
   "description": "TypeScript types for writing a form integration for the Enonic XP forms application",
   "license": "MIT",
   "homepage": "https://github.com/ItemConsulting/xp-forms#readme",
