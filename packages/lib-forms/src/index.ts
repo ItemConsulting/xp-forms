@@ -42,6 +42,14 @@ export type FormExtension = {
   /**
    * Prepopulation: the initial values of the fields of a form using the integration, keyed by field name. Values the
    * user has entered take precedence.
+   *
+   * It runs when the form is shown by the form-view part, and also when a headless frontend reads the form's
+   * `prepopulatedValues` through Guillotine. Then it runs as the user of that Guillotine request, with the form and its
+   * site as the current content and site, so `getUser()` gives a visitor only when the frontend queries with the
+   * visitor's identity. A frontend gets only the values of the form's fields, as strings (arrays for checkboxes). As
+   * the values depend on the user, the frontend must not cache them or share them between visitors.
+   *
+   * One that throws is logged, and the form is shown or read without prepopulated values.
    */
   values?: () => Record<string, unknown> | undefined;
 

@@ -87,7 +87,7 @@ An integration's `jsonSchema` SHALL be a JSON Schema (draft 2020-12) of type `ob
 
 ### Requirement: Prepopulating fields
 
-An integration's `values` function SHALL return an object mapping field names to values. The forms application SHALL use these as the initial values of the matching fields for forms using the integration. Values the user has entered SHALL take precedence over prepopulated values.
+An integration's `values` function SHALL return an object mapping field names to values. The forms application SHALL use these as the initial values of the matching fields for forms using the integration, both in the `form-view` part and in the `prepopulatedValues` a form has in Guillotine. Values the user has entered SHALL take precedence over prepopulated values.
 
 #### Scenario: Logged-in user opens an email form
 
@@ -98,6 +98,16 @@ An integration's `values` function SHALL return an object mapping field names to
 
 - **WHEN** the user changes a prepopulated value and submits the page
 - **THEN** the user's value is kept
+
+#### Scenario: Headless frontend reads the values
+
+- **WHEN** a headless frontend queries a form that uses the email integration through Guillotine, with the identity of a logged-in user
+- **THEN** the form's `prepopulatedValues` has the user's display name and email as `name` and `email`
+
+#### Scenario: values() throws
+
+- **WHEN** an integration's `values()` throws while a form using it is shown by the `form-view` part
+- **THEN** the form is shown without prepopulated values, and the error is logged with the integration's id and the form's id
 
 ### Requirement: Handling submissions
 
@@ -261,6 +271,11 @@ Every function of an integration definition (`extensions`, `values`, `post` and 
 
 - **WHEN** an editor saves a form that names an integration, and its `extensions` calls `getContent()` while the form is checked
 - **THEN** it gets the form as stored before this save, without the editor's unsaved changes
+
+#### Scenario: Prepopulation through Guillotine
+
+- **WHEN** an integration's `values()` calls `getContent()` and `getSiteConfig()` while a frontend queries the form through Guillotine, which is served outside any site
+- **THEN** it gets the form content and its own configuration on the form's site
 
 ### Requirement: Submit hook request
 

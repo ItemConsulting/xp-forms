@@ -124,7 +124,9 @@ export const extensions: Extensions = () =>
 Every function of a form type (`values`, `post`, and `extensions` itself) runs with the form as the current content:
 `getContent()`, `getSite()` and `getSiteConfig()` from `/lib/xp/portal` give the form, the form's site and your
 application's config on that site. That holds wherever the form is shown or sent: on its own page, in a form picker
-(also one on another site), through the submit API, and when the form is checked as it is saved. The "Form type"
+(also one on another site), through the submit and review APIs, when a headless frontend reads the form's
+[`prepopulatedValues`](#starting-the-form-with-prepopulated-values) through Guillotine (as the user of that request),
+and when the form is checked as it is saved. The "Form type"
 selector in Content Studio lists the form types without a form, in the context it is called in. A form outside any site
 keeps the site of the request.
 
@@ -374,8 +376,8 @@ sends the form.
 - **Texts left empty are filled in** with the defaults, in the form's language: the submit button of
   each page, and the title and submit button of the review page.
 - **Options missing a text or value are left out.**
-- **Each page has a `validationSchema`**, and the form itself has `submitUrl`, `reviewUrl` and
-  `spamPrevention`.
+- **Each page has a `validationSchema`**, and the form itself has `submitUrl`, `reviewUrl`,
+  `spamPrevention` and `prepopulatedValues`.
 
 ```graphql
 query ($path: ID!) {
@@ -435,6 +437,37 @@ fragment Options on no_item_forms_Options {
 
 A field is required when `validationRequired` is among the `_selected` of its `properties`. The
 validation rules themselves are easier to read from `validationSchema`.
+
+### Starting the form with prepopulated values
+
+`prepopulatedValues` holds what the form's integration fills in (see
+[Registering a form type](#registering-a-form-type)): an object keyed by field name, for the fields of
+the form only, hidden fields included. The values have the shapes `validationSchema` describes, as
+normalized values do: a string, or an array of strings for checkboxes. Use them as the starting values
+of your form state. It is `{}` when there is nothing to fill in, and also when the integration's
+`values()` fails, which is logged on the server.
+
+- **Query it with the visitor's identity.** `values()` runs as the user of the Guillotine request, so
+  a value that depends on the visitor (the email form type fills in the logged-in user's name and
+  email) is only there when your server sends the visitor's identity with the query.
+- **Never cache it or share it between visitors.** Ask for it in a query of its own, apart from the
+  form's structure, which can be cached:
+
+  ```typescript
+  const response = await fetch(guillotineUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...visitorAuthHeaders },
+    body: JSON.stringify({
+      query: `query ($path: ID!) {
+        guillotine { get(key: $path) { ... on no_item_forms_Form { prepopulatedValues } } }
+      }`,
+      variables: { path: formPath },
+    }),
+    cache: "no-store",
+  });
+  ```
+- **Ask for it on the form the visitor chose,** not on every form in a picker's `reachableForms`:
+  each one runs the integration's `values()`.
 
 ### Validating a page
 

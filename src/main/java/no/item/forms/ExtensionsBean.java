@@ -47,13 +47,22 @@ public class ExtensionsBean implements ScriptBean {
             .orElse(null);
   }
 
-  // Called in the same run as extensions(req), so values() runs with the form and its site in the request
+  /*
+    Called in the same run as extensions(req), so values() runs with the form and its site in the request. Gives null
+    when there is nothing to prepopulate, also when values() threw, which is logged here with the form type's id, so
+    that the form can still be shown or read.
+  */
   public Object getPrepopulationValues(String id, String formId) {
-    return formTypes.callMember(id, formId, "values", null)
-            // values() may return undefined (or something that is not an object) to prepopulate nothing
-            .filter(ScriptValue::isObject)
-            .map(res -> new MapMapper(res.getMap()))
-            .orElse(null);
+    try {
+      return formTypes.callMember(id, formId, "values", null)
+              // values() may return undefined (or something that is not an object) to prepopulate nothing
+              .filter(ScriptValue::isObject)
+              .map(res -> new MapMapper(res.getMap()))
+              .orElse(null);
+    } catch (Exception e) {
+      LOG.error("The values function of the form type {} threw for the form {}", id, formId, e);
+      return null;
+    }
   }
 
   /*

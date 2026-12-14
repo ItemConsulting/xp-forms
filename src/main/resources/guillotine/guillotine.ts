@@ -3,12 +3,15 @@ import type { FormPageForm } from "/cms/form-fragments";
 import { REVIEW_API, SUBMIT_API, toApiKey } from "/lib/forms/api-form";
 import { forceArray } from "/lib/forms/arrays";
 import type { ContentForm, ContentFormPicker } from "/lib/forms/contents";
+import { getPrepopulationValues } from "/lib/forms/extensions";
 import { getReachable, type LookupPickerContent, toAvailableOptions, toPickerOptions } from "/lib/forms/form-picker";
 import { getName } from "/lib/forms/form-utils";
 import { getFieldNameFromConfig } from "/lib/forms/honeypot";
-import { getPageJsonSchema, type JSONSchema } from "/lib/forms/json-schema";
+import { getJsonSchema, getPageJsonSchema, type JSONSchema } from "/lib/forms/json-schema";
 import { getLocale } from "/lib/forms/locale";
+import { toPrepopulatedValues } from "/lib/forms/prepopulation";
 import { getSpamPreventionType, getTurnstileSiteKey } from "/lib/forms/spam-prevention";
+import type { NormalizedValues } from "/lib/forms/validation";
 import { get as getContentByKey, getSite, getSiteConfig } from "/lib/xp/content";
 import { localize } from "/lib/xp/i18n";
 import { apiUrl, pageUrl } from "/lib/xp/portal";
@@ -387,6 +390,14 @@ export function extensions(graphQL: GraphQL): Extensions {
           reviewUrl: {
             type: graphQL.nonNull(graphQL.GraphQLString),
           },
+          // The values the form's integration fills in, keyed by field name, in the shapes the
+          // page's `validationSchema` describes: a string, or an array of strings for checkboxes.
+          // An empty object when there is nothing to fill in. It depends on the user of the
+          // request, so query it with the visitor's identity, and never cache it or share it
+          // between visitors.
+          prepopulatedValues: {
+            type: graphQL.nonNull(graphQL.Json),
+          },
           // What the submit API checks before it sends the form, as chosen in the site's config
           spamPrevention: {
             type: graphQL.nonNull(graphQL.reference(OBJECT_TYPE_FORM_SPAM_PREVENTION)),
@@ -543,6 +554,7 @@ export function extensions(graphQL: GraphQL): Extensions {
           }),
         submitUrl: (env: Env<ContentForm>) => getFormApiUrl(SUBMIT_API, env.source._id),
         reviewUrl: (env: Env<ContentForm>) => getFormApiUrl(REVIEW_API, env.source._id),
+        prepopulatedValues: (env: Env<ContentForm>) => getPrepopulatedValues(env.source),
         spamPrevention: (env: Env<ContentForm>) => {
           const siteConfig = getFormSiteConfig(getSite({ key: env.source._id }));
           const type = getSpamPreventionType(siteConfig);
@@ -642,4 +654,16 @@ function getFormApiUrl(apiName: string, formId: string): string {
     type: "absolute",
     baseUrl: site ? pageUrl({ id: site._id, type: "absolute" }) : undefined,
   });
+}
+
+/**
+ * The values the form's integration fills in, for the form's fields. Calls the integration's `values()` as the user of
+ * the request. One that throws is logged, and gives no values, so that the rest of the form can still be read.
+ */
+function getPrepopulatedValues(form: ContentForm): NormalizedValues {
+  // Only the types of the schema's properties are used, so the language of its messages does not matter
+  return toPrepopulatedValues(
+    getJsonSchema(form, getLocale({ content: form })),
+    getPrepopulationValues(form.data.integrationId, form._id),
+  );
 }

@@ -25,8 +25,8 @@
 
 **Non-Goals:**
 
-- Changing the `form-view` part. It keeps passing the values on as `values()` returns them, and a `values()` that
-  throws still fails the page there. Making the two paths handle a throwing `values()` alike is a separate change.
+- Changing how the `form-view` part uses the values. It keeps passing them on as `values()` returns them. Only a
+  `values()` that throws changes there: it no longer fails the page (see below).
 - Passing the visitor's identity from a frontend to Guillotine. How a frontend authenticates its Guillotine requests
   (a forwarded session cookie, a token) is up to the frontend and the site's ID provider.
 - Saved answers between visits and the submission id. A headless frontend keeps its own state.
@@ -75,10 +75,14 @@ normalization, and could get values for names that are not fields.
 
 ### A throwing `values()` gives `{}`, and is logged
 
-The resolver catches an exception from `getPrepopulationValues`, logs it with `log.error`, naming the form's id and
-the integration's id, and returns `{}`. Since the field is non-null, letting the error through would make GraphQL
-null its parent too, and a frontend would lose the whole form. An integration bug should leave the form usable, as
-an empty form.
+`ExtensionsBean.getPrepopulationValues` catches an exception from `values()`, logs it with its stack, naming the
+form type's id and the form's id, and gives nothing, which becomes `{}`. Since the field is non-null, letting the
+error through would make GraphQL null its parent too, and a frontend would lose the whole form. An integration bug
+should leave the form usable, as an empty form.
+
+The catch sits in the bean, beside the ones for `post` and `review`, rather than in the resolver. So the `form-view`
+part, which calls the same function, also shows the form without prepopulated values instead of failing the page,
+and an error in building the schema is not logged as an error of `values()`.
 
 ### The values follow the Guillotine request
 
@@ -108,4 +112,4 @@ field in. That means:
 ## Migration Plan
 
 An added field only. Existing queries and the `form-view` part are unchanged, so no migration and no breaking change:
-a minor version for `xp-forms` and `@item-enonic-types/lib-forms` (the latter for the TSDoc).
+a minor version for `xp-forms`, which the types package follows (it gets the new TSDoc).

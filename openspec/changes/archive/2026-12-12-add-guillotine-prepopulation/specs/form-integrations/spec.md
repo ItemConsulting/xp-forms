@@ -21,6 +21,11 @@ An integration's `values` function SHALL return an object mapping field names to
 - **WHEN** a headless frontend queries a form that uses the email integration through Guillotine, with the identity of a logged-in user
 - **THEN** the form's `prepopulatedValues` has the user's display name and email as `name` and `email`
 
+#### Scenario: values() throws
+
+- **WHEN** an integration's `values()` throws while a form using it is shown by the `form-view` part
+- **THEN** the form is shown without prepopulated values, and the error is logged with the integration's id and the form's id
+
 ### Requirement: Form context of the integration's functions
 
 Every function of an integration definition (`extensions`, `values`, `post` and any later member function) SHALL run with the form as the current content and its nearest site as the current site, so that `getContent()`, `getSite()` and `getSiteConfig()` return the form, its site and the application's configuration there, wherever the form is shown or submitted. Without a saved form the user can read, or without a site, the request's content or site SHALL stay.

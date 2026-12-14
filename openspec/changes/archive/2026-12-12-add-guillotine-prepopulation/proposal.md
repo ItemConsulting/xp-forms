@@ -20,10 +20,11 @@ supplies its own texts, and keeps its own state between pages.
   current site, and as the user of the request it runs in. Through Guillotine that is the user of the GraphQL
   request, so a value that depends on the visitor (such as the email form type's name and email) is only there when
   the frontend queries Guillotine with the visitor's identity.
-- A `values()` that throws is logged, and the field is an empty object, so the rest of the form can still be read.
+- A `values()` that throws is logged, and the field is an empty object, so the rest of the form can still be read. The
+  `form-view` part then shows the form without prepopulated values, where it used to fail the page.
 - The README's "Headless frontends" section and the TSDoc of `values` in `@item-enonic-types/lib-forms` explain the
   field, that it depends on the visitor, and that it must therefore not be cached or shared between visitors.
-- No change to the `form-view` part, the submit API, or the integration's contract: `values()` keeps its signature.
+- No other change to the `form-view` part, and none to the submit API or the integration's contract: `values()` keeps its signature.
 
 ## Capabilities
 
@@ -44,5 +45,5 @@ supplies its own texts, and keeps its own state between pages.
   `getPrepopulationValues` in `lib/forms/extensions.ts` and the field list from `normalizeFields`.
 - `lib/forms/`: a pure function that shapes the values for the form's fields, with unit tests in `src/test/`.
 - No Java change: the integration is already called with the form's context when the request is outside any site.
-- Docs: README and `packages/lib-forms/src/index.ts`; a changeset for `xp-forms` and `@item-enonic-types/lib-forms`.
+- Docs: README and `packages/lib-forms/src/index.ts`; a changeset for `xp-forms` (the types package follows the app's version).
 - GraphQL schema: an added field only, so existing queries keep working.
